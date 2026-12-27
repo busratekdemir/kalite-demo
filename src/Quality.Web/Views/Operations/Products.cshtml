@@ -1,0 +1,39 @@
+@model ProductRow[]
+@{ ViewData["Title"]="Ürünler"; ViewData["Section"]="products"; }
+<div class="toolbar">
+    <h1>Ürünler</h1>
+    <a class="control primary" asp-action="Product">+ Ürün ekle</a>
+</div>
+<section class="panel list-panel">
+    <div class="panel-head">
+        <h2>Model kataloğu</h2>
+        <input class="quick" type="search" placeholder="Kod veya ürün ara" aria-label="Kod veya ürün ara">
+    </div>
+    <p class="muted">Temsili koleksiyon · @Model.Length model · Görseller demo için üretildi.</p>
+    @if(Model.Length>0){
+        var fits=Model.GroupBy(p=>string.IsNullOrWhiteSpace(p.Fit)?"Belirtilmedi":p.Fit)
+            .OrderByDescending(g=>g.Count()).ToArray();
+        <div class="fit-chart" aria-label="Tüm modellerin kalıplara göre dağılımı">
+            @foreach(var fit in fits){
+                <div><span>@fit.Key <b>@fit.Count()</b></span>
+                    <span class="bar"><i style="width:@(100*fit.Count()/fits[0].Count())%"></i></span>
+                </div>
+            }
+        </div>
+    }
+    <div class="catalog">
+    @foreach (var p in Model)
+    {
+        <div class="product-tile" data-search="@p.Code @p.Name @p.Color @p.Fabric @p.Fit">
+            <partial name="_Photo" model="new CatalogPhoto(p.Photo,p.ImageKey)" />
+            <div><small>@p.Code · @p.Color</small><b>@p.Name</b><small>@p.Fit · @p.Fabric</small></div>
+            <span>@p.Minutes dk/set · @p.Uses iş emri</span>
+            <div class="actions">
+                <a class="control compact" asp-action="Product" asp-route-id="@p.Id">Düzenle</a>
+                <button data-delete="@p.Id" data-kind="product" data-title="@p.Code · @p.Name" class="delete">Sil</button>
+            </div>
+        </div>
+    }
+    </div>
+    <p id="nothing" hidden="@Model.Any()">Ürün bulunamadı.</p>
+</section>

@@ -1,0 +1,22 @@
+@model DateRange
+<button class="control" data-open="range">@Icon("calendar") @(ViewData["Section"]?.ToString()=="orders" && !Context.Request.Query.ContainsKey("from")?"Tüm tarihler":Model.Label) @Icon("chevron-down")</button>
+<dialog id="range" aria-label="Tarih aralığı">
+    <h2>Dönem seç</h2>
+    <form method="get">
+        @if(Model.Section!=null){<input type="hidden" name="section" value="@Model.Section">}
+        @foreach(var pair in Context.Request.Query.Where(x=>x.Key is "q" or "machine" or "person" or "shift" or "status" or "code" or "line" or "defect")){
+            <input type="hidden" name="@pair.Key" value="@pair.Value">
+        }
+        <div class="presets">
+            <button type="button" data-period="day">Gün</button>
+            <button type="button" data-period="week">Hafta</button>
+            <button type="button" data-period="month">Ay</button>
+            <button type="button" data-period="year">Yıl</button>
+        </div>
+        <div class="range-fields">
+        <label>Başlangıç<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")" min="1900-01-01" max="9998-12-31" required></label>
+        <label>Bitiş<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")" min="1900-01-01" max="9998-12-31" required></label>
+        </div>
+        <div class="dialog-actions"><a href="@(Model.Section==null ? Context.Request.Path.ToString() : Url.Action("Index","Home",new {section=Model.Section}))">Sıfırla</a><button class="control primary">Uygula</button></div>
+    </form>
+</dialog>

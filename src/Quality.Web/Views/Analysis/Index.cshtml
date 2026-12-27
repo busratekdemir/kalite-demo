@@ -1,0 +1,63 @@
+@model List<AnalysisJob>
+@using System.Text.Json
+@using System.Globalization
+@{
+    Layout="_Operations";
+    ViewData["Title"]="Görüntü inceleme";
+    ViewData["Section"]="quality";
+    string Percent(double value) => value.ToString("0.####%",CultureInfo.InvariantCulture);
+}
+<div class="manager-head">
+    <h1>Görüntü inceleme</h1>
+    <a class="control" asp-controller="Home" asp-route-section="quality" asp-action="Index">Kalite Kontrol</a>
+</div>
+<p>KM-042 · Tüm dönemler · Son 50 yükleme, bekleyenler önce</p>
+@if(Model.Count==0){<p class="panel">Henüz görüntü yüklenmedi.</p>}
+@if(Model.Any(j=>j.Status==AnalysisStatus.Pending) && !Model.Any(j=>j.Inspection.Review==null && j.Status!=AnalysisStatus.Pending)){
+    <script>setTimeout(()=>location.reload(),3000)</script>
+}
+@foreach(var j in Model){
+    var unit=j.Inspection.OperationRun.ProductionUnit;
+    var p=j.Prediction;
+    var review=j.Inspection.Review;
+    <article class="panel inspection-card">
+        <div style="position:relative">
+            <img src="@Url.Action("Photo",new{id=j.Id})" alt="@unit.SerialNumber kumaş görüntüsü" style="display:block;width:100%" />
+            @if(p!=null){
+                foreach(var box in JsonSerializer.Deserialize<Quality.Application.Vision.Region[]>(p.RegionsJson)!){
+                    <span style="position:absolute;border:2px solid #e63946;pointer-events:none;left:@Percent(box.X);top:@Percent(box.Y);width:@Percent(box.Width);height:@Percent(box.Height)"></span>
+                }
+            }
+        </div>
+        <div>
+            <p>@unit.WorkOrder.Code · @j.Inspection.Area</p>
+            <h2>@unit.SerialNumber</h2>
+            @if(p!=null){
+                <h3>@(p.Score>=p.Threshold?"Şüpheli bölge uyarısı":"Uyarı yok")</h3>
+                <p>Skor @p.Score.ToString("F2") · Eşik @p.Threshold.ToString("F2")</p>
+                <small>@p.ModelVersion · @p.InferenceMs ms</small>
+                <p><a asp-action="Photo" asp-route-id="@j.Id" target="_blank">Özgün görüntüyü aç ↗</a></p>
+            }else if(j.Status==AnalysisStatus.Failed){<p>Analiz alınamadı. Elle inceleyin.</p>}
+            else{<p role="status">Görüntü analiz ediliyor… <a asp-action="Index">Yenile</a></p>}
+            @if(review!=null && review.PredictionId!=p?.Id){
+                <p>Ek analiz · Önceki yönetici kararı geçerli.</p>
+            }else if(review!=null){
+                <h3>Onaylandı · @(review.Decision switch {Decision.Accept=>"Kabul",Decision.Hold=>"Ayrıldı",_=>"Düzeltme"}) @review.Reason</h3>
+            }else if(p!=null || j.Status==AnalysisStatus.Failed){
+                <form method="post" asp-action="Approve" class="edit-state">
+                    <input type="hidden" name="id" value="@j.Id" />
+                    <input type="hidden" name="seen" value="@p?.Id" />
+                    <label>Son karar<select required name="decision">
+                        <option value="">Karar seçin</option><option value="Accept">Kabul</option>
+                        <option value="Rework">Düzeltmeye gönder</option><option value="Hold">Ayır</option>
+                    </select></label>
+                    <label>Doğrulanan kusur<select name="defect">
+                        <option value="">Kusur yok</option>
+                        @foreach(var t in (List<DefectType>)ViewBag.Types){<option value="@t.Id">@t.Name</option>}
+                    </select></label>
+                    <button class="control primary">Kararı onayla</button>
+                </form>
+            }
+        </div>
+    </article>
+}

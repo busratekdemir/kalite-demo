@@ -1,0 +1,106 @@
+@model Management
+@using System.Globalization
+@{
+    Layout="_Operations";
+    ViewData["Title"]=Model.Title;
+    ViewData["Section"]=Model.Section;
+    var d=Model.Data;
+    var trend=Trend.Make(d.From,d.To,d.Days.Select(x=>(x.Date,x.Sets)));
+    var statuses = new[] {
+        ("Kabul",d.Accepted,"#30c99f"), ("Bekliyor",d.Waiting,"#ffb64d"),
+        ("Düzeltme",d.Days.Sum(x=>x.Rework),"#ff776c"), ("Ayrıldı",d.Days.Sum(x=>x.Hold),"#a4b3cb")
+    };
+    var offset=0;
+    string Percent(int value) => (100d * value/Math.Max(1,d.Total)).ToString("0.####",CultureInfo.InvariantCulture)+"%";
+    var pieces = statuses.Select(status=>{
+        var start=Percent(offset);
+        offset+=status.Item2;
+        return $"{status.Item3} {start} {Percent(offset)}";
+    });
+    string fill = d.Total==0 ? "#e5ebf4" : "conic-gradient("+string.Join(", ",pieces)+")";
+    IEnumerable<int> Series(Func<DayCount,int> measure) =>
+        Trend.Make(d.From,d.To,d.Days.Select(x=>(x.Date,measure(x)))).Select(x=>x.Value);
+    var cards = new[] {
+        ("blue","box","Üretilen set",d.Total,Series(x=>x.Sets)),
+        ("green","check","Kabul edilen",d.Accepted,Series(x=>x.Accepted)),
+        ("orange","triangle-alert","İncelenecek",d.Waiting,Series(x=>x.Waiting))
+    };
+}
+<partial name="_Period" model="Model" />
+<div class="highlights">
+    @foreach(var card in cards){
+        <button class="panel figure @card.Item1" data-open="items-@card.Item1" title="İş emirlerini göster">
+            <span class="tile-icon">@Icon(card.Item2)</span>
+            <span>@card.Item3<strong>@card.Item4</strong></span>
+            <svg class="spark" aria-hidden="true" data-values="@string.Join(",",card.Item5)"></svg>
+        </button>
+        <dialog id="items-@card.Item1" aria-label="@card.Item3">
+            <h2>@card.Item3 · @card.Item4</h2>
+            @if (card.Item4==0){ <p>Bu dönemde kayıt yok.</p> }
+            @foreach(var day in d.Days.Reverse()){
+                @foreach(var order in day.Orders){
+                    var count=card.Item1 switch { "green"=>order.Accepted, "orange"=>order.Waiting, _=>order.Sets };
+                    if(count==0) continue;
+                    <a class="result" asp-action="Index" asp-controller="Home" asp-route-code="@order.Code"
+                       asp-route-day="@day.Date.ToString("yyyy-MM-dd")" asp-route-section="@(card.Item1=="blue"?"overview":"quality")"
+                       asp-route-status="@(card.Item1=="orange"?"Pending":card.Item1=="green"?"Accept":null)">
+                        <span>@order.Code · @day.Date.ToString("d MMM",Turkish)<small>@order.Product</small></span>
+                        <b>@count set</b>@Icon("chevron-right")
+                    </a>
+                }
+            }
+        </dialog>
+    }
+</div>
+<div class="visuals">
+    <section class="panel daily">
+        <h2>@(d.Days.Length>62?"Aylık üretim":d.Days.Length>14?"Haftalık üretim":"Günlük üretim")</h2>
+        @if(d.Total==0){ <p class="no-rows">Bu tarihlerde üretim kaydı yok.</p> }
+        else {
+            <p>Set</p>
+            <div class="daily-scroll">
+                <div class="series" data-values="@string.Join(",",trend.Select(x=>x.Value))">
+                    @foreach(var day in trend){
+                        <div class="data-point">
+                            <span>@day.Value</span>
+                            <small>@day.Label</small>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </section>
+    <section class="panel quality-summary">
+        <h2>Kalite durumu</h2>
+        <a class="control" asp-controller="Analysis" asp-action="Index">Görüntüleri incele @Icon("arrow-right")</a>
+        <div class="quality-split">
+            <div class="ring" style="background:@fill"><div><strong>@d.Total</strong>Toplam</div></div>
+            <div class="key-list">
+                @foreach(var status in statuses){
+                    <div><i style="background:@status.Item3"></i>@status.Item1<b>@status.Item2</b></div>
+                }
+            </div>
+        </div>
+    </section>
+</div>
+<div class="summaries">
+    @foreach(var machine in new[]{false,true}){
+        var list = machine ? d.Equipment : d.Staff;
+        var target = machine ? "Machines" : "Staff";
+        var highest = list.Select(x=>x.PerHour).DefaultIfEmpty(0).Max();
+        <section class="panel @(machine ? "green" : "blue")">
+            <div class="panel-head"><h2>@(machine ? "Makine verimi" : "Personel verimi")</h2>
+                <a asp-controller="Operations" asp-action="@target" asp-route-from="@Model.From" asp-route-to="@Model.To">Tümü (@list.Length) @Icon("arrow-right")</a>
+            </div>
+            @if (!list.Any(x=>x.Hours>0)) { <p class="no-rows">Bu tarihlerde atama yok.</p> }
+            @foreach (var x in list.Where(x=>x.Hours>0).Take(4)){
+                <a class="mini-row" asp-controller="Operations" asp-action="@target" asp-route-from="@Model.From" asp-route-to="@Model.To" asp-route-expand="@x.Id" asp-fragment="row-@x.Id">
+                    <span class="initial">@(machine ? "M"+x.Name.Split('-').Last().TrimStart('0') : Management.Initials(x.Name))</span>
+                    <span>@(machine ? x.Description switch { "Kumaş kontrol masası"=>"Kontrol "+x.Name.Split('-').Last(), "Otomatik kesim"=>"Kesim", "Düz dikiş"=>"Dikiş", "Buharlı ütü"=>"Ütü", _=>x.Name } : x.Name)</span>
+                    <span class="bar"><i style="width:@((100*x.PerHour/Math.Max(highest,0.01)).ToString("0.##",CultureInfo.InvariantCulture))%"></i></span>
+                    <b>@Management.Number(x.PerHour) set/sa</b>
+                </a>
+            }
+        </section>
+    }
+</div>

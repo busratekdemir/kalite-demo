@@ -1,0 +1,18 @@
+@{
+    Layout="_Layout";
+    ViewData["Title"]="Kumaş görüntüsü yükle";
+}
+<main class="ops station">
+    <a class="back" asp-controller="Operations" asp-action="Station">← Operatör istasyonu</a>
+    <h1>Kumaş görüntüsü yükle</h1>
+    <p>Personel · KM-042 gri dokuma</p>
+    @if(TempData["Notice"] is string note){<div class="notice" role="status">@note</div>}
+    @if(ViewBag.Options.Count>0){
+        <form class="panel edit-state" method="post" asp-action="Send" enctype="multipart/form-data">
+            <label>İş emri ve seri<select name="id" required asp-items="ViewBag.Options"><option value="">Kontrolü seçin</option></select></label>
+            <label>Kumaş yakın planı<input type="file" name="image" accept="image/jpeg,image/png,.png,.jpg" required /></label>
+            <small>JPEG veya PNG · En fazla 5 MB</small>
+            <button class="control primary">Analize gönder</button>
+        </form>
+    }else{<p>Gri dokuma için görüntü bekleyen kontrol yok.</p>}
+</main>

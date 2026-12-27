@@ -1,0 +1,61 @@
+@model DashboardViewModel
+@using System.Globalization
+@{
+    var times = Model.Report.Units.Select(u => ProductionReport.Local(u.ProducedAt)).ToArray();
+    int start = times.Min(t => t.Hour), end = times.Max(t => t.Hour) + 1;
+    var counts = Enumerable.Range(start, end - start).Select(hour => times.Count(t => t.Hour == hour));
+    var groups = new (Decision? Value, string Color)[] {
+        (Decision.Accept,"#0c8468"), (Decision.Rework,"#bf514d"), (null,"#ffbb54"), (Decision.Hold,"#5a6b89")
+    }.Where(g => g.Value != Decision.Hold || Model.Count(g.Value) > 0).ToArray();
+    string Num(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    var total = times.Length;
+    double offset = 0;
+}
+<section class="panel flow">
+    <div class="panel-head">
+        <h2>Üretim akışı</h2>
+        <label class="control select compact">
+            <select id="mode" aria-label="Grafik türü"><option>Kümülatif</option><option>Saatlik</option></select>
+            @Icon("chevron-down")
+        </label>
+    </div>
+    <div id="plot" data-start="@start" data-counts="@string.Join(",", counts)" role="group" aria-label="Saatlere göre üretim"></div>
+</section>
+<section class="panel breakdown">
+    <div class="panel-head"><h2>Kalite dağılımı</h2></div>
+    <div class="distribution">
+        <div class="donut">
+            <svg viewBox="0 0 200 200" role="img" aria-label="Her setin son kalite durumu">
+                @foreach (var g in groups)
+                {
+                    var count = Model.Count(g.Value);
+                    if (count == 0) continue;
+                    double share = count * 100d / total;
+                    double angle = (offset + share / 2) * Math.PI / 50;
+                    var gap = share == 100 ? 0 : Math.Min(0.33, share / 8);
+                    <circle cx="100" cy="100" r="79" stroke="@g.Color" stroke-width="41" fill="none"
+                            pathLength="100" transform="rotate(-90 100 100)" stroke-dashoffset="@Num(-offset)"
+                            stroke-dasharray="@Num(share-gap) @Num(100-share+gap)">
+                        <title>@Status(g.Value) · @count set</title>
+                    </circle>
+                    if (share >= 8)
+                    {
+                        <g><text x="@Num(100+79*Math.Sin(angle))" y="@Num(100-79*Math.Cos(angle))"
+                                 fill="@(g.Value is null ? "#111" : "white")" text-anchor="middle" dominant-baseline="central">@Math.Round(share)%</text></g>
+                    }
+                    offset += share;
+                }
+            </svg>
+            <div><strong>@total</strong>Toplam set</div>
+        </div>
+        <div class="legend">
+            @foreach (var g in groups)
+            {
+                var n = Model.Count(g.Value);
+                <a href="@Url.Action("Index", Model.Route("production"))&amp;status=@(g.Value?.ToString() ?? "Pending")">
+                    <i style="background:@g.Color"></i>@Status(g.Value)<b>@n</b>
+                </a>
+            }
+        </div>
+    </div>
+</section>

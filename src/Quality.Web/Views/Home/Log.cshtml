@@ -1,0 +1,150 @@
+@model FactoryLog
+@using System.Globalization
+@inject IReadOnlyList<BoxedSample> Boxed
+@{
+    Layout="_Operations";
+    var title=Pages.Single(x=>x.Key==Model.Section).Label;
+    ViewData["Title"]=title;
+    ViewData["Section"]=Model.Section;
+    var query=Model.Query;
+    var rows=Model.Rows;
+    var defects=rows.SelectMany(r=>r.Defects).GroupBy(x=>x).OrderByDescending(g=>g.Count()).Select(g=>new Trend(g.Key,g.Count())).ToArray();
+    var trend=Trend.Make(Model.From,Model.To,rows.Select(r=>(r.Day,1)));
+    var states=new[]{("Accept","Kabul","#2cb994"),("Pending","Bekleyen","#ffb64d"),("Rework","Düzeltme","#f57464"),("Hold","Ayrıldı","#94a5c1")};
+    string Label(string key)=>states.First(x=>x.Item1==key).Item2;
+    var offset=0;
+    string Percent(int n)=>(100d*n/Math.Max(1,rows.Length)).ToString("0.###",CultureInfo.InvariantCulture)+"%";
+    var slices=states.Select(s=>{
+        var left=Percent(offset);
+        offset+=rows.Count(r=>r.Status==s.Item1);
+        return $"{s.Item3} {left} {Percent(offset)}";
+    });
+    var fill=rows.Length==0?"#e1e8f3":"conic-gradient("+string.Join(", ",slices)+")";
+    string heading=Model.Quality?"Kontroller":Model.Reports?"Üretim raporu":"Üretilen setler";
+    // Öncelik: personelin yüklediği görüntü, aynı renkte kutulu örnek, aynı kumaştan maskeli örnek, yalnız açıklama.
+    IEnumerable<Picture> Pictures(FactoryRow row)
+    {
+        var names=row.Defects.Distinct().ToArray();
+        if(row.UploadJob is long job)
+        {
+            var regions=System.Text.Json.JsonSerializer.Deserialize<Quality.Application.Vision.Region[]>(row.UploadRegions??"[]")!;
+            return [new(names.Length==0?"Kusur kaydı yok":string.Join(", ",names),Url.Action("Photo","Analysis",new {id=job}),null,
+                [..regions.Select(x=>new[]{x.X,x.Y,x.X+x.Width,x.Y+x.Height})],true)];
+        }
+        var index=row.Time.Ticks/TimeSpan.TicksPerMinute;
+        return names.Select(name=>{
+            if(FabricSamples.FindBoxed(Boxed,row.Color,row.Fabric,row.Product,name,index) is {} boxed)
+                return new Picture(name,Url.Action("Boxed","Home",new {id=boxed.Id}),null,boxed.Boxes,false);
+            if(FabricSamples.Find(row.Fabric,row.Color,name,index) is var (cloth,kind,image))
+                return new Picture(name,Url.Action("Sample","Home",new {group=cloth,kind,image}),
+                    Url.Action("Sample","Home",new {group=cloth,kind,image,mask=true}),[],false);
+            return new Picture(name,null,null,[],false);
+        });
+    }
+    var export=Context.Request.Query.ToDictionary(x=>x.Key,x=>(string?)x.Value.ToString());
+    export["download"]="csv";
+}
+<div class="manager-head">
+    <h1>@title</h1>
+    @if(Model.Quality){<a class="control primary" asp-controller="Analysis" asp-action="Index">Yapay zekâ sonuçları</a>}
+    <div class="period">
+        <partial name="_Range" model="new DateRange(Model.From,Model.To,Model.Section)" />
+        <a class="control" asp-action="Index" asp-all-route-data="export" download title="Filtrelenmiş CSV indir" aria-label="CSV indir">@Icon("download")</a>
+    </div>
+</div>
+<section class="panel analytics">
+    <div class="quality-split">
+        <div class="ring" style="background:@fill"><div><strong>@rows.Length</strong>@(Model.Quality?"Kontrol":"Set")</div></div>
+        <div class="key-list">
+        @foreach(var s in states){<div><i style="background:@s.Item3"></i>@s.Item2<b>@rows.Count(r=>r.Status==s.Item1)</b></div>}
+        </div>
+    </div>
+    <div>
+    @if(Model.Quality){
+        <h3>Kusur türleri · @defects.Sum(x=>x.Value) bulgu</h3>
+        <partial name="_Bars" model="defects" />
+    }else{
+        <h3>Dönem boyunca üretim</h3>
+        <partial name="_Columns" model="trend" />
+    }
+    </div>
+</section>
+@if(Model.Reports){
+    var lines=rows.GroupBy(x=>x.Line).OrderBy(x=>x.Key).Select(g=>new Trend(g.Key,g.Count())).ToArray();
+    var shifts=rows.GroupBy(x=>x.Shift).OrderByDescending(x=>x.Key).Select(g=>new Trend(g.Key,g.Count())).ToArray();
+    <div class="summaries">
+        <section class="panel"><h3>Hatlara göre set sayısı</h3><partial name="_Bars" model="lines" /></section>
+        <section class="panel"><h3>Vardiyalara göre set sayısı</h3><partial name="_Bars" model="shifts" /></section>
+        <section class="panel"><h3>Kusur türleri · @defects.Sum(x=>x.Value) bulgu</h3><partial name="_Bars" model="defects" /></section>
+        <section class="panel"><h3>Kontrol masası başına set</h3>
+            <partial name="_Bars" model="rows.GroupBy(x=>x.Machine).OrderBy(g=>g.Key).Select(g=>new Trend(g.Key,g.Count())).ToArray()" />
+        </section>
+    </div>
+}
+<section class="panel records">
+    <form method="get" class="log-filters">
+        <input type="hidden" name="section" value="@Model.Section">
+        @if(query.From!=null){
+            <input type="hidden" name="from" value="@Model.From.ToString("yyyy-MM-dd")">
+            <input type="hidden" name="to" value="@Model.To.ToString("yyyy-MM-dd")">
+        }
+        <div class="panel-head">
+            <h2>@heading (@rows.Length)</h2>
+            <input type="search" name="q" placeholder="Seri, ürün, iş emri, personel" value="@query.Q" aria-label="Kayıtlarda ara">
+            <select name="status" aria-label="Durum">
+                <option value="">Tüm durumlar</option>
+                @foreach(var s in states){ <option value="@s.Item1" selected="@(query.Status==s.Item1)">@s.Item2</option> }
+                <option value="defects" selected="@(query.Status=="defects")">Kusur bulunanlar</option>
+            </select>
+            <button type="button" class="control" id="moreFilters" aria-expanded="false">@Icon("sliders-horizontal") Filtreler</button>
+            <button class="control primary">Uygula</button>
+        </div>
+        <div class="extras" hidden>
+            @foreach(var f in new[]{("code","İş emri",query.Code,Model.Orders),("machine","Makine",query.Machine,Model.Machines),
+                ("line","Hat",query.Line,Model.Lines),("shift","Vardiya",query.Shift,new[]{"Sabah","Akşam"}),("defect","Kusur",query.Defect,Model.Defects)}){
+                <label>@f.Item2<select name="@f.Item1">
+                    <option value="">Tümü</option>
+                    @foreach(var option in f.Item4){<option selected="@(option==f.Item3)">@option</option>}
+                </select></label>
+            }
+        </div>
+        @if(Model.Filtered || query.From!=null){
+            <div class="applied">@string.Join(" · ",new[]{query.Code,query.Machine,query.Line,query.Shift,query.Defect}.Where(x=>x!=null))
+                <a asp-action="Index" asp-route-section="@Model.Section">Tüm filtreleri temizle</a>
+            </div>
+        }
+    </form>
+    <div class="record header"><span>Ürün / Seri</span><span>İş emri</span><span>Gün / Vardiya</span><span>Makine</span><span>Kusur / Görsel</span><span>Durum</span><span></span></div>
+    @foreach(var r in rows){
+        var status=Label(r.Status);
+        var photos=Pictures(r).ToArray();
+        <button type="button" class="record data" data-info="@System.Text.Json.JsonSerializer.Serialize(new {
+            r.Serial,r.Employee,r.Area,Lot=r.Fabric==null?r.Lot:r.Lot+" · "+r.Fabric,r.Line,r.Sequence,r.Action,photos,
+            date=ProductionReport.Local(r.Time).ToString("dd.MM.yyyy HH:mm"),
+            link=Url.Action("Index","Home",new {code=r.Code,day=r.Day.ToString("yyyy-MM-dd")})})">
+            <span class="model-name"><partial name="_Photo" model="new CatalogPhoto(r.Photo,r.ImageKey)" /><span>@r.Product<small>@r.Serial</small></span></span>
+            <span>@r.Code<small>@r.Line</small></span>
+            <span>@r.Day.ToString("d MMM yyyy",Turkish)<small>@r.Shift · @Time(r.Time)</small></span>
+            <span>@r.Machine<small>@r.Employee</small></span>
+            <span class="sample-cell">
+                @if(photos.FirstOrDefault(p=>p.source!=null) is {} shown){
+                    <img src="@shown.source" loading="lazy" alt="@(shown.real?"Kontrol görüntüsü":"Temsilî kusur örneği")">
+                    <span>@string.Join(", ",photos.Select(p=>p.name))<small>@(shown.real?"Kontrol görüntüsü":"Temsilî kusur örneği")</small></span>
+                }else{@(photos.Length==0?"—":string.Join(", ",photos.Select(p=>p.name)))}
+            </span>
+            <span><span class="state @r.Status">@status</span>@if(Model.Quality && r.Sequence>1){<small>Tekrar kontrol</small>}</span>
+            @Icon("chevron-right")
+        </button>
+    }
+    @if(rows.Length==0){<p class="no-rows">Bu seçim için kayıt yok. Tarihi veya filtreleri değiştirin.</p>}
+</section>
+<dialog id="record-detail" aria-label="Kayıt ayrıntıları">
+    <h2></h2><div class="pair-images"></div>
+    <p class="muted" id="sampleNote">Temsilî kusur örneği bu sete ait kamera kaydı veya model tahmini değildir. Kaynaklar: WFDD (MIT) ve Pulak Deb Roy, <a href="https://universe.roboflow.com/pulak-deb-roy/fabric-defect-detection-p3" target="_blank" rel="noopener">Fabric defect detection P3</a> (CC BY 4.0).</p>
+    <p class="muted" id="uploadNote">Görüntüyü personel bu kontrol için yükledi. Kutular model uyarısıdır, son karar yöneticinindir.</p>
+    <div class="facts"></div>
+    <a class="control primary">İş emri özetini aç @Icon("arrow-right")</a>
+</dialog>
+@functions {
+    record Picture(string name,string? source,string? mask,double[][] boxes,bool real);
+}

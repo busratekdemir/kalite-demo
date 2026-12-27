@@ -1,0 +1,30 @@
+@model DashboardViewModel
+@{
+    var r = Model.Report;
+}
+@if (Model.Section is "production" or "quality")
+{
+    <partial name="_Checks" model="Model" />
+}
+else if (Model.Section == "reports")
+{
+    <section class="panel list-panel">
+        <div class="panel-head"><h2>Üretim ve kalite raporu</h2></div>
+        <div class="module-row">
+            <div><b>@r.Order.Code</b><span>@r.Order.ProductName</span></div>
+            <div><b>@r.Units.Length set</b><span>@r.History.Count() kontrol</span></div>
+            <div><b>İlk geçiş @Model.Rate</b><span>@r.FirstAccepted kabul / @r.FirstReviewed ilk karar</span></div>
+            <div><b>@r.DefectCount kusur</b><span>@r.DefectiveSets farklı sette</span></div>
+        </div>
+        <p class="muted">İlk geçiş oranı yalnızca ilk kontrolde karar verilen setleri kapsar. CSV dosyasında seçili dönem için her setin son durumu ve doğrulanan kusurları yer alır.</p>
+    </section>
+    <section class="panel list-panel">
+        <div class="panel-head"><h2>Kusur türleri</h2>
+        <a href="@Url.Action("Index",Model.Route("quality"))#defects">Kontrollere git @Icon("arrow-right")</a></div>
+        @foreach (var g in r.History.SelectMany(x => x.Check.Defects).GroupBy(d => d).OrderByDescending(g => g.Count()))
+        {
+            <div class="detail-row"><span>@g.Key</span><b>@g.Count()</b></div>
+        }
+        @if (r.DefectCount == 0) { <p class="muted">Doğrulanan kusur yok.</p> }
+    </section>
+}

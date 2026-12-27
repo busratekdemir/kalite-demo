@@ -1,0 +1,48 @@
+@model PlanningViewModel
+@{
+    ViewData["Title"]="Planlama"; ViewData["Section"]="planning";
+    var slots=Model.Selected?.Slots??[];
+    int Pending(OrderRow o)
+    {
+        var previous=Model.Plan?.Orders.FirstOrDefault(p=>p.Id==o.Id && p.Code==o.Code);
+        if(previous==null || previous.LineId!=o.LineId || previous.Product!=o.Product || o.State==WorkState.Paused)
+            return o.Remaining;
+        var covered=slots.Where(s=>s.Order==o.Code && s.Day>=(o.StartOn??o.Received)
+            && s.Day>=DateOnly.FromDateTime(ProductionReport.Local(DateTime.UtcNow))).Sum(s=>s.Quantity);
+        return Math.Max(0,o.Remaining-covered);
+    }
+    var tasks=Model.Orders.Where(o=>Pending(o)>0).ToArray();
+    string Date(DateOnly d)=>d.ToString("d MMM yyyy",Turkish);
+}
+<div class="manager-head">
+    <div><h1>Planlama</h1><p>İş emri → Öneri → Yönetici onayı</p></div>
+    @if(Model.Plan!=null){<a class="control" asp-action="Planning" asp-route-approved="true">Onaylı planı gör @Icon("arrow-right")</a>}
+</div>
+<section class="panel proposal-box">
+    <div>
+        <h2>@(Model.Plan==null?"Üretimi planla":"Yeni öneri")</h2>
+        <p class="muted">Tüm açık işleri makine ve operatörlere dağıtın. @if(Model.Plan!=null){<text>Öneri mevcut planın tamamını yeniden hesaplar. </text>}Onayınıza kadar hiçbir değişiklik kaydedilmez.</p>
+    </div>
+    <form class="plan-command" method="get" asp-action="Proposal">
+        <label>Plan başlangıcı<input type="date" name="start" min="@DateOnly.FromDateTime(ProductionReport.Local(DateTime.UtcNow)).ToString("yyyy-MM-dd")" value="@Model.Tomorrow.ToString("yyyy-MM-dd")" required></label>
+        <label>Süre<select name="period">
+            <option value="day">1 gün</option><option value="week" selected>1 hafta</option>
+            <option value="month">1 ay</option><option value="year">1 yıl</option>
+        </select></label>
+        <input type="hidden" name="alternate" value="@(Model.Plan!=null && !Model.Plan.AlternateCrew?"true":"false")">
+        <button class="control primary" disabled="@(Model.Orders.Length==0)">@Icon("calendar") @(Model.Plan==null?"İşleri planla":"Yeni öneri oluştur")</button>
+    </form>
+</section>
+<section class="panel queue">
+    <div class="panel-head"><h2>Planlanmamış işler (@tasks.Length)</h2><b>@tasks.Sum(Pending) set</b></div>
+    @if(tasks.Length==0){<p class="no-rows">Tüm açık işler planlandı.</p>}
+    @foreach(var o in tasks){
+        <a asp-action="Order" asp-route-id="@o.Id" class="queue-row">
+            <span class="model-name"><partial name="_Photo" model="new CatalogPhoto(o.Photo,o.ImageKey)" /><span>@o.Product<small>@o.Code · @o.Line</small></span></span>
+            <span><small>Başlangıç</small>@Date(o.StartOn??o.Received)</span>
+            <span><small>Teslim</small>@Date(o.Due)</span>
+            <span><span class="state @WorkState.Tone(o.State)">@o.State</span><small>@o.Reason</small></span>
+            <b>@Pending(o) set</b>@Icon("chevron-right")
+        </a>
+    }
+</section>

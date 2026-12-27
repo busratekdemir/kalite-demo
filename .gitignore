@@ -1,0 +1,22 @@
+# .NET ve yerel geliştirme araçları
+**/bin/
+**/obj/
+**/TestResults/
+.vs/
+.idea/
+*.user
+.DS_Store
+
+# Makineye özel ayarlar, veri ve model dosyaları
+.env
+.venv/
+__pycache__/
+appsettings.Local.json
+data/
+uploads/
+weights/
+*.pt
+*.onnx
+*.pkl
+*.pth
+*.pyc

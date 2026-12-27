@@ -1,0 +1,46 @@
+@{ Layout = "_Layout"; }
+<partial name="_Sidebar" />
+<div class="workspace ops">
+    <header class="topbar">
+        <button class="bare" id="menuToggle" aria-label="Menüyü aç veya kapat" aria-controls="sidebar" aria-expanded="true">@Icon("menu")</button>
+        <span class="divider"></span>
+        <a asp-controller="Home" asp-action="Index" class="location">@Icon("factory") İzmir Fabrikası</a>
+        <button class="profile" data-open="manager" aria-label="Üretim Yöneticisi"><strong>ÜY</strong><span>Üretim Yöneticisi</span>@Icon("chevron-down")</button>
+    </header>
+    <main id="main">
+        @if (TempData["Notice"] is string text) { <div class="notice" role="status">@text</div> }
+        @RenderBody()
+        <footer>Bağımsız öğrenci demosu · Tüm üretim ve personel kayıtları kurgusaldır.</footer>
+    </main>
+</div>
+<dialog id="manager" aria-label="Yönetici işlemleri">
+    <h2>Üretim Yöneticisi</h2>
+    <p>İzmir Fabrikası · Tüm hatlar · Demo</p>
+    <div class="manager-actions">
+        <a class="control" asp-controller="Operations" asp-action="Orders">İş emirlerini yönet @Icon("arrow-right")</a>
+        <a class="control" asp-controller="Operations" asp-action="Planning">Vardiyaları planla @Icon("arrow-right")</a>
+        <a class="control" asp-controller="Home" asp-action="Index" asp-route-section="reports">Raporları incele @Icon("arrow-right")</a>
+        <a class="control" asp-controller="Analysis" asp-action="Upload">Kumaş görüntüsü yükle @Icon("arrow-right")</a>
+        <a class="control" asp-controller="Operations" asp-action="Station">Operatör ekranını aç @Icon("arrow-right")</a>
+    </div>
+</dialog>
+<dialog id="about" aria-label="Demo hakkında">
+    <h2>Üretim Yöneticisi</h2>
+    <p>Üretimi ve kaliteyi tüm hatlarda izle, iş emirlerini düzenle ve vardiyaları planla. Bu demo rolünde gerçek oturum veya yetki denetimi yok.</p>
+    <p>Bu bağımsız öğrenci projesi kurgusal üretim kayıtları kullanır. Değişiklikler yerel PostgreSQL veritabanına kaydedilir.</p>
+    <a asp-action="Station" asp-controller="Operations" class="control">Operatör ekranını aç</a>
+    <p>Planlar geleceğe yönelik senaryolardır. Gerçek bir fabrikaya iş emri gönderilmez.</p>
+</dialog>
+<dialog id="confirmDelete" aria-label="Silme onayı">
+    <h2>Kaydı silmek istiyor musun?</h2>
+    <p id="deleteTitle"></p>
+    <p>Bu işlem geri alınamaz. Üretim geçmişine bağlı kayıtlar korunur.</p>
+    <form asp-controller="Operations" asp-action="Delete" method="post">
+        <input type="hidden" name="id"><input type="hidden" name="kind">
+        <div class="dialog-actions">
+            <button type="button" class="control" id="cancelDelete">Vazgeç</button>
+            <button type="submit" class="control danger">Kaydı sil</button>
+        </div>
+    </form>
+</dialog>
+<template id="dismiss"><button class="bare close" aria-label="Kapat">@Icon("x")</button></template>

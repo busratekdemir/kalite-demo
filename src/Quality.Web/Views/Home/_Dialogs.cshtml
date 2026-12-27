@@ -1,0 +1,72 @@
+@model DashboardViewModel
+@{
+    var r = Model.Report;
+    var o = r.Order;
+}
+<dialog id="date" aria-label="Üretim tarihi">
+    <h2>Üretim tarihi</h2>
+    <form method="get">
+        <input type="hidden" name="code" value="@o.Code">
+        <input type="hidden" name="section" value="@Model.Section">
+        <input type="date" name="day" aria-label="Üretim tarihi" required value="@Model.DateValue" min="1900-01-01" max="9998-12-31">
+        <div class="dialog-actions">
+            <a href="@Url.Action("Index",new { section = Model.Section,code=o.Code })">Son üretim günü</a>
+            <button class="control primary">Uygula</button>
+        </div>
+    </form>
+</dialog>
+<dialog id="about" aria-label="Demo hakkında">
+    <h2>Demo hakkında</h2>
+    <p>Bu bağımsız öğrenci projesi HUGO BOSS İzmir üretim ortamından ilham alır. Şirketin iç verilerine bağlı değildir. Tüm kayıtlar kurgusaldır.</p>
+    <p>Seçili gün ve vardiyada üretilen setlerin kumaş kontrolleri gösterilir. Kalite dağılımı her setin son durumunu, ilk geçiş oranı ise ilk kararını kullanır.</p>
+    <p class="muted">Saat dilimi · Europe/Istanbul</p>
+</dialog>
+<dialog id="profile" aria-label="Üretim Yöneticisi">
+    <h2>Üretim Yöneticisi</h2><p>Kurgusal veri · İzmir Fabrikası</p>
+    <div class="detail-row"><span>İş emri</span><b>@o.Code</b></div>
+    <div class="detail-row"><span>Üretim hattı</span><b>@o.ProductionLine</b></div>
+    <div class="detail-row"><span>Kontrol bölgesi</span><b>@o.InspectionArea</b></div>
+    <div class="detail-row"><span>Toplam üretim</span><b>@o.ProducedQuantity adet</b></div>
+    <a class="control" href="@Url.Action("Index",Model.Route("orders"))">İş emirlerini aç @Icon("arrow-right")</a>
+</dialog>
+<dialog id="search" aria-label="Seri no ara">
+    <h2>Seri no ara</h2>
+    <input type="search" id="term" placeholder="Seri numarası" aria-label="Seri numarası" autocomplete="off" autofocus>
+    <p class="muted">@Model.DayLabel · @(r.Shift ?? "Tüm vardiyalar")</p>
+    @foreach (var u in r.Units)
+    {
+        <button class="result" data-open="set-@u.Serial" data-serial="@u.Serial">@u.Serial <span>@o.ProductName</span>@Icon("chevron-right")</button>
+    }
+    <p id="emptySearch" hidden="@r.Units.Any()">Bu seçimde eşleşen set yok.</p>
+</dialog>
+<dialog id="pending" aria-label="Bekleyen kontroller">
+    <h2>Bekleyen kontroller</h2>
+    <p class="muted">@Model.DayLabel · @(r.Shift ?? "Tüm vardiyalar")</p>
+    @foreach (var u in r.Units.Where(x => x.Latest?.Decision is null))
+    {
+        <button class="result" data-open="set-@u.Serial">@u.Serial <span>@o.ProductName</span>@Icon("chevron-right")</button>
+    }
+    @if (Model.Count(null) == 0) { <p>Bekleyen kontrol yok.</p> }
+</dialog>
+@foreach (var unit in r.Units)
+{
+    var station = Model.StationFor(unit);
+    <dialog id="set-@unit.Serial" aria-label="@unit.Serial ürün geçmişi">
+        <h2>@unit.Serial</h2>
+        <p class="muted">@o.ProductName · @o.Code · @o.FabricLot</p>
+        <div class="detail-row"><span>Üretim</span><b>@ProductionReport.Local(unit.ProducedAt).ToString("dd.MM.yyyy HH:mm")</b></div>
+        <div class="detail-row"><span>Makine / Vardiya</span><b>@(station?.Machine ?? "—") / @(station?.Shift ?? "—")</b></div>
+        <div class="detail-row"><span>Operatör</span><b>@station?.Employee</b></div>
+        <div class="detail-row"><span>Kontrol bölgesi</span><b>@o.InspectionArea</b></div>
+        @foreach (var c in unit.Checks)
+        {
+            <div class="event">
+                <div class="detail-row"><b>@(c.Sequence). kontrol · @Time(c.Time)</b><span class="badge @c.Decision">@Status(c.Decision)</span></div>
+                @if (c.Defects.Any()) { <p>@string.Join(", ", c.Defects) · @c.Reason</p> }
+                @if (c.Repair != null) { <p>@c.Repair</p> }
+            </div>
+        }
+        @if (!unit.Checks.Any()) { <p>Kontrol kaydı yok.</p> }
+    </dialog>
+}
+<template id="dismiss"><button class="bare close" aria-label="Kapat">@Icon("x")</button></template>

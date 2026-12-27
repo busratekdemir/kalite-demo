@@ -1,0 +1,38 @@
+@model DashboardViewModel
+@{
+    var r = Model.Report;
+    var waiting = Model.Count(null);
+    var first = r.FirstReviewed == 0 ? "Karar yok" : $"{r.FirstAccepted} kabul / {r.FirstReviewed} ilk karar";
+}
+<section class="panel metrics" aria-label="Üretim özeti">
+    <a href="@Url.Action("Index", Model.Route("production"))">
+        <span>@Icon("layers") Üretilen set</span><strong>@r.Units.Length</strong><small>@r.Order.PlannedQuantity adet planlandı</small>
+    </a>
+    <a href="@Url.Action("Index", Model.Route("reports"))">
+        <span>@Icon("shield-check") İlk geçiş oranı</span><strong>@Model.Rate</strong><small>@first</small>
+    </a>
+    <a href="@Url.Action("Index", Model.Route("quality"))&amp;status=defects">
+        <span>@Icon("triangle-alert") Doğrulanan kusur</span><strong>@r.DefectCount</strong><small>@r.DefectiveSets farklı sette</small>
+    </a>
+    <button data-open="pending">
+        <span>@Icon("clock") Bekleyen kontrol</span><strong>@waiting</strong><small>@(waiting == 0 ? "Bekleyen iş yok" : "İnceleme bekliyor")</small>
+    </button>
+</section>
+@if (r.Units.Length == 0)
+{
+    <section class="panel empty">
+        <h2>Seçilen dönemde üretim kaydı yok</h2>
+        @if (r.Order.ProducedQuantity > 0)
+        {
+            <a class="control" href="@Url.Action("Index", new {code = r.Order.Code})">Son üretim gününe dön @Icon("arrow-right")</a>
+        }
+        else { <a class="control" href="@Url.Action("Index",Model.Route("orders"))">İş emirlerini aç @Icon("arrow-right")</a> }
+    </section>
+}
+else
+{
+    <div class="charts">
+        <partial name="_Charts" model="Model" />
+    </div>
+}
+<partial name="_Checks" model="Model" />

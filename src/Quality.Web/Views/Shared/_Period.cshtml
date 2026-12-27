@@ -1,0 +1,14 @@
+@model Management
+<div class="manager-head">
+    <div><h1>@Model.Title</h1>
+        @if (!Model.Overview) {
+            <p>@(Model.Machines ? "Hangi makinede, kim, kaç set işledi?" : "Kim, hangi makinede, ne kadar çalıştı?")</p>
+        }
+    </div>
+    <div class="period">
+        <partial name="_Range" model="new DateRange(Model.Data.From,Model.Data.To)" />
+        @if (Model.Overview) {
+            <a class="control" asp-action="Daily" asp-controller="Operations" asp-route-from="@Model.From" asp-route-to="@Model.To" download title="Günlük üretimi CSV olarak indir" aria-label="Günlük üretimi indir">@Icon("download")</a>
+        }
+    </div>
+</div>

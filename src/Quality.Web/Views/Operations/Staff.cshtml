@@ -1,0 +1,81 @@
+@model Management
+@using System.Globalization
+@using static Quality.Web.ViewModels.Management
+@{
+    ViewData["Title"]=Model.Title;
+    ViewData["Section"]=Model.Section;
+    var d=Model.Data;
+    var machines=Model.Machines;
+    var rows=machines ? d.Equipment : d.Staff;
+    var max=Math.Max(.01,rows.Select(p=>p.PerHour).DefaultIfEmpty().Max());
+    var filtered=d.MachineId!=null || d.PersonId!=null;
+    var title=machines ? (filtered ? "Makineler" : "Tüm makineler") : (filtered ? "Çalışanlar" : "Tüm çalışanlar");
+}
+<partial name="_Period" model="Model" />
+<section class="panel roster @(machines ? "green" : "blue")">
+    <div class="panel-head"><h2>@title (@rows.Length)</h2>
+        <form class="selectors" method="get">
+            <input type="hidden" name="from" value="@Model.From"><input type="hidden" name="to" value="@Model.To">
+            <select name="person" aria-label="Personel seç">
+                <option value="">Tüm personel</option>
+                @foreach(var p in d.People){ <option value="@p.Id" selected="@(p.Id==d.PersonId)">@p.Label</option> }
+            </select>
+            <select name="machine" aria-label="Makine seç">
+                <option value="">Tüm makineler</option>
+                @foreach(var m in d.Machines){ <option value="@m.Id" selected="@(m.Id==d.MachineId)">@m.Label</option> }
+            </select>
+            @if(filtered){<a href="?from=@Model.From&to=@Model.To">Temizle</a>}
+            <noscript><button class="control">Uygula</button></noscript>
+        </form>
+    </div>
+    <div class="perf-grid headings">
+        <span>@(machines?"Makine":"Personel")</span><span>@(machines?"Personel":"Makine")</span>
+        <span>Süre</span><span>İşlenen set</span><span>Saatte işlenen set</span>
+    </div>
+    @foreach (var x in rows){
+        var work=x.History;
+        var labels=work.Select(w=>machines ? w.Employee : w.Machine).Distinct().ToArray();
+        var counterpart=labels.Length switch {0=>"Atama yok",1=>labels[0],_=>labels.Length+(machines?" kişi":" makine")};
+        var caption=machines ? string.Join(", ",work.Select(w=>w.Line).Distinct()) :
+            labels.Length==1 ? work[0].Type : string.Join(", ",work.SelectMany(w=>w.Jobs).Select(j=>j.Operation).Distinct().Order());
+        <details id="row-@x.Id" class="work-row" open="@(Model.Expanded==x.Id || rows.Length==1)">
+            <summary class="perf-grid">
+                <span class="identity"><span class="initial">@(machines ? "M"+x.Name.Split('-').Last().TrimStart('0') : Initials(x.Name))</span>
+                    <span>@x.Name @if(machines){<small>@x.Description</small>}else{<span class="state @WorkState.Tone(x.State)">@x.State</span>@if(x.Reason!=null){<small>@x.Reason</small>}}</span>
+                </span>
+                <span>@counterpart<small>@caption</small></span>
+                <span>@Number(x.Hours) sa</span>
+                <span>@x.Sets<span class="mobile-unit"> set</span></span>
+                <span class="rate"><span class="bar"><i style="width:@((100*x.PerHour/max).ToString("0.##",CultureInfo.InvariantCulture))%"></i></span>
+                    <b>@(x.Hours==0?"—":Number(x.PerHour))<span class="mobile-unit"> set/sa</span></b></span>
+                @Icon("chevron-down")
+            </summary>
+            @if(work.Length==0){<p class="no-rows">Bu tarihlerde atama yok.</p>}
+            else{
+                <div class="log">
+                    <div class="log-line log-label"><span>Gün</span><span>Vardiya</span><span>@(machines?"Personel":"Makine")</span><span>Yapılan iş</span><span>İş emri</span><span>Set</span><span>İlk kabul</span></div>
+                    @foreach(var w in work){
+                        @foreach(var j in w.Jobs.DefaultIfEmpty()){
+                            <div class="log-line">
+                                <b>@w.Day.ToString("d MMM",Turkish)</b>
+                                <span>@w.Shift<small>@Time(w.Start) – @Time(w.End)</small></span>
+                                <span>@(machines?w.Employee:w.Machine)<small>@w.Line</small></span>
+                                <span>@(j?.Operation??"İşlem yok")<small>@j?.Product</small></span>
+                                @if(j!=null){
+                                    <a asp-action="Index" asp-controller="Home" asp-route-code="@j.Order" asp-route-day="@w.Day.ToString("yyyy-MM-dd")">@j.Order</a>
+                                } else { <span>—</span> }
+                                <span>@(j?.Sets??0)<span class="mobile-unit"> set</span></span>
+                                <span><span class="mobile-unit">İlk kabul </span>@(j?.Reviews>0 ? "%"+Number(j.Accepted*100d/j.Reviews) : "—")</span>
+                            </div>
+                        }
+                    }
+                </div>
+                @if(x.FirstPass.HasValue){
+                    <p class="quality-note">İlk kontrolde @x.FirstReviews karardan @x.FirstAccepted kabul (%@Number(x.FirstPass.Value)) · @x.Defects doğrulanmış kusur</p>
+                }
+            }
+        </details>
+    }
+    @if (!rows.Any()){ <p class="no-rows">Bu seçim için atama yok. Farklı bir gün veya makine seçin.</p> }
+    <p class="muted hint">Ayrıntılar için bir satıra dokun. Saatlik hız, işlenen set sayısının görev süresine bölünmesiyle bulunur. Aynı işi yapanları karşılaştır. Molalar ve duruşlar süreye dahildir. İlk kabul yalnızca kalite kontrolünde ölçülür.</p>
+</section>

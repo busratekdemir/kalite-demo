@@ -1,0 +1,23 @@
+@model ProductInput
+@{ ViewData["Title"]=Model.Id==0 ? "Ürün ekle" : "Ürünü düzenle"; ViewData["Section"]="products"; }
+<a class="back" asp-action="Products">@Icon("arrow-left") Ürünler</a>
+<h1>@ViewData["Title"]</h1>
+<form asp-action="Product" method="post" enctype="multipart/form-data" class="panel edit">
+    <div asp-validation-summary="All" role="alert"></div>
+    <input type="hidden" asp-for="Id">
+    <label>Model kodu<input asp-for="Code" required maxlength="40" placeholder="PT-04"></label>
+    <label>Ürün adı<input asp-for="Name" required maxlength="100" placeholder="Pileli keten pantolon"></label>
+    <label>Standart süre (dk/set)<input asp-for="MinutesPerSet" required min="1" max="420"></label>
+    <p class="muted">Planlama, bir vardiyada üretilebilecek set sayısını bu süreyle hesaplar.</p>
+    <label>Kumaş<input asp-for="Fabric" maxlength="80"></label><label>Renk<input asp-for="Color" maxlength="80"></label>
+    <label>Kalıp<input asp-for="Fit" maxlength="80"></label>
+    <div class="photo-select">
+        <label>Ürün görseli
+            <span class="file-control"><span>Dosya seç</span><span id="pictureName">Görsel seçin</span>
+                <input type="file" name="picture" accept="image/jpeg,image/png,image/webp" aria-label="Ürün görseli seç">
+            </span>
+            <small>JPEG, PNG veya WebP · En fazla 5 MB</small></label>
+        <div id="photoPreview"><partial name="_Photo" model="new CatalogPhoto(Model.Photo,Model.ImageKey)" /></div>
+    </div>
+    <div class="actions"><a class="control" asp-action="Products">Vazgeç</a><button class="control primary">Kaydet</button></div>
+</form>

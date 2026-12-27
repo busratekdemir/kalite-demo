@@ -1,0 +1,59 @@
+@model DashboardViewModel
+@{
+    ViewData["Title"] = Model.Title;
+    var report = Model.Report;
+    var order = report.Order;
+    var waiting = Model.Count(null);
+}
+<partial name="_Sidebar" />
+<div class="workspace">
+    <header class="topbar">
+        <button class="bare" id="menuToggle" aria-label="Menüyü aç veya kapat" aria-controls="sidebar" aria-expanded="true">@Icon("menu")</button>
+        <span class="divider"></span>
+        <a class="location" href="@Url.Action("Index",Model.Route("orders"))" title="@order.Code · @order.ProductName">
+            @Icon("factory") <span>İzmir Fabrikası</span><b>/</b> @order.ProductionLine
+        </a>
+        <a class="order-context" asp-controller="Operations" asp-action="Orders">@order.Code @Icon("arrow-up-right")</a>
+        <button class="search" data-open="search" aria-label="Seri no ara">@Icon("search") <span>Seri no ara</span><kbd>Ctrl + K</kbd></button>
+        <button class="bare bell" data-open="pending" aria-label="Bekleyen kontroller (@waiting)">
+            @Icon("bell") @if (waiting > 0) { <i></i> }
+        </button>
+        <span class="divider"></span>
+        <button class="profile" data-open="profile" aria-label="Üretim Yöneticisi">
+            <strong>ÜY</strong><span>Üretim Yöneticisi</span>@Icon("chevron-down")
+        </button>
+    </header>
+    <main id="main">
+        <div class="toolbar">
+            <h1>İş emri özeti</h1>
+            <div class="tools">
+                <button class="control date" data-open="date">@Icon("calendar") @Model.DayLabel @Icon("chevron-down")</button>
+                <form method="get" class="shift">
+                    <input type="hidden" name="section" value="@Model.Section">
+                    <input type="hidden" name="day" value="@Model.DateValue">
+                    <input type="hidden" name="code" value="@order.Code">
+                    <label class="control select">
+                        <select name="shift" aria-label="Vardiya" id="shift">
+                            <option value="">Tüm vardiyalar</option>
+                            @foreach (var shift in report.Shifts)
+                            {
+                                <option selected="@(report.Shift == shift)" value="@shift">@shift</option>
+                            }
+                        </select>@Icon("chevron-down")
+                    </label>
+                </form>
+                <a class="control primary" aria-label="Rapor indir" title="Seçili dönemin raporunu CSV olarak indir" href="@Url.Action("Download", Model.Route(Model.Section))" download>@Icon("download") Rapor indir</a>
+            </div>
+        </div>
+        @if (Model.Section == "overview")
+        {
+            <partial name="_Overview" model="Model" />
+        }
+        else
+        {
+            <partial name="_Modules" model="Model" />
+        }
+        <footer>@order.Code · @order.ProductName <span>Bağımsız öğrenci demosu. Üretim verileri kurgusaldır.</span></footer>
+    </main>
+</div>
+<partial name="_Dialogs" model="Model" />

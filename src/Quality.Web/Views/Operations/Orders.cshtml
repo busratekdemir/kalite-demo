@@ -1,0 +1,51 @@
+@model OrderRow[]
+@{
+    ViewData["Title"]="İş Emirleri"; ViewData["Section"]="orders";
+    var load=Model.GroupBy(o=>o.Line).Select(g=>new Trend(g.Key+" · kalan set",g.Sum(o=>o.Remaining))).ToArray();
+    var range=(DateRange)ViewData["Range"]!;
+    var today = DateOnly.FromDateTime(ProductionReport.Local(DateTime.UtcNow));
+}
+<div class="toolbar">
+    <h1>İş Emirleri</h1>
+    <div class="actions">
+        <partial name="_Range" model="range" />
+        <a class="control" asp-action="Planning">@Icon("calendar") Planlama</a>
+        <a class="control primary" asp-action="Order">+ İş emri ekle</a>
+    </div>
+</div>
+<section class="panel order-graph">
+    <h2>İş yükü</h2>
+    <partial name="_Bars" model="load" />
+</section>
+<section class="panel list-panel">
+    <div class="panel-head"><h2>Üretim emirleri</h2>
+        <input class="quick" type="search" placeholder="Sipariş, ürün veya sevkiyat noktası" aria-label="Sipariş ara">
+    </div>
+    @foreach (var o in Model.OrderBy(o=>o.Remaining==0).ThenBy(o=>o.Remaining==0?-o.Due.DayNumber:o.Due.DayNumber))
+    {
+        var days = o.Due.DayNumber-today.DayNumber;
+        <div class="entry order-entry" data-search="@o.Code @o.Number @o.Product @o.Customer @o.Line @o.State @o.Reason">
+            <div>
+                <a class="order-link" asp-controller="Home" asp-action="Index" asp-route-code="@o.Code">@o.Code @Icon("arrow-up-right")</a>
+                <span class="state @WorkState.Tone(o.Remaining==0?"Tamamlandı":o.State)">@(o.Remaining==0?"Tamamlandı":o.State)</span>
+                @if(o.Reason!=null && o.Remaining>0){<small>@o.Reason</small>}
+                <small>@o.Number</small><small>@o.Customer</small>
+            </div>
+            <div><b>@o.Product</b><small>@o.Line</small><small>Başlangıç · @((o.StartOn??o.Received).ToString("dd.MM.yyyy"))</small></div>
+            <div><b>@o.Produced / @o.Quantity set</b><progress max="@o.Quantity" value="@o.Produced"></progress>
+                <small>@(o.Remaining == 0 ? "Tamamlandı" : $"{o.Remaining} kalan")</small>
+            </div>
+            <div><b>Termin · @o.Due.ToString("dd.MM.yyyy")</b>
+                @if(o.Remaining > 0) {
+                    <small class="@(days < 2 ? "urgent" : "")">@(days < 0 ? $"{-days} gün gecikmiş" : days == 0 ? "Bugün" : $"{days} gün kaldı")</small>
+                }
+                @if (o.Priority) { <small class="urgent">Öncelikli</small> }
+            </div>
+            <div class="actions">
+                <a class="control compact" asp-action="Order" asp-route-id="@o.Id">Düzenle</a>
+                <button class="delete" data-delete="@o.Id" data-kind="order" data-title="@o.Code · @o.Customer">Sil</button>
+            </div>
+        </div>
+    }
+    <p id="nothing" hidden="@Model.Any()">İş emri bulunamadı.</p>
+</section>

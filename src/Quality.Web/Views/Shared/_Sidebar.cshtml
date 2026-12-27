@@ -1,0 +1,19 @@
+@{
+    var dash = (object?)Model as DashboardViewModel;
+    var current = dash?.Section ?? ViewData["Section"]?.ToString();
+}
+<a href="#main" class="skip">İçeriğe geç</a>
+<div class="scrim" hidden></div>
+<aside id="sidebar" aria-label="Ana menü">
+    <a class="wordmark" href="@Url.Action("Index","Home")">HUGO BOSS</a>
+    <div class="nav-label">MENÜ</div>
+    <nav>
+        @foreach (var p in Pages)
+        {
+            <a href="@(p.Key == "overview" ? Url.Action("Index","Home") : p.Key is "machines" or "products" or "orders" or "planning" or "staff" ? Url.Action(p.Key,"Operations") : Url.Action("Index","Home",new { section=p.Key }))" aria-current="@(current == p.Key ? "page" : null)">
+                @Icon(p.Icon) @p.Label
+            </a>
+        }
+    </nav>
+    <button class="about" data-open="about">@Icon("info") Demo hakkında</button>
+</aside>
