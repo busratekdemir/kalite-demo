@@ -47,6 +47,8 @@ Ana sayfa [ComparisonService](../src/Quality.Infrastructure/Persistence/Comparis
 
 ## 3. IE-0001 iş emrinde demo akışı
 
+Sunum için [demo rehberini](DEMO.md) kullan. Aşağıdaki sayılar demo panelinin (5017) başlangıç hâline aittir. Çalışma panelinde (5016) SET-0010 için karar verildiğinden sayılar farklıdır.
+
 | İşlem | Beklenen sonuç |
 |---|---|
 | 24 Aralık 2026, tüm vardiyalar | 10 set, %77,8 ilk geçiş, 3 doğrulanmış kusur, 1 bekleyen kontrol |

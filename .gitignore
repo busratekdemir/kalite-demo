@@ -20,3 +20,4 @@ weights/
 *.pkl
 *.pth
 *.pyc
+artifacts/

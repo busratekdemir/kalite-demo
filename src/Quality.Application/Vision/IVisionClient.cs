@@ -12,10 +12,10 @@ public sealed record ReferencePhoto(ReadOnlyMemory<byte> Data, string MediaType)
 public sealed record FabricReference(string Profile, int Photos, double Threshold);
 
 /// <summary>Servis fotoğrafları kabul etmedi. Photo, diğerlerinden farklı bulunan karenin sırası.</summary>
-public sealed class ReferenceRejectedException(string? reason, int? photo) : Exception(reason)
+public sealed class ReferenceRejectedException(string? reason, int? photo) : Exception
 {
-    public string? Reason => reason;
-    public int? Photo => photo;
+    public string? Reason { get; } = reason;
+    public int? Photo { get; } = photo;
 }
 
 public sealed record VisionResult(Guid RequestId, string ModelVersion, double Score,
