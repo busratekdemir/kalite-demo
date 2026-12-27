@@ -1,58 +1,58 @@
 @model OrderForm
 @{
-    ViewData["Title"]=Model.Input.Id==0 ? "İş emri ekle" : "İş emrini düzenle";
+    ViewData["Title"]=Model.Input.Id==0 ? T("İş emri ekle") : T("İş emrini düzenle");
     ViewData["Section"]="orders";
     var locked=Model.Produced>0;
 }
-<a class="back" asp-action="Orders">@Icon("arrow-left") İş Emirleri</a>
+<a class="back" asp-action="Orders">@Icon("arrow-left") @T("İş Emirleri")</a>
 <h1>@ViewData["Title"]</h1>
 <form asp-action="Order" method="post" class="panel edit">
     <div asp-validation-summary="All" role="alert"></div>
     <input type="hidden" asp-for="Input.Id">
     @if (locked) {
-        <p class="wide muted">@Model.Produced set üretildi. Geçmişi korumak için iş emri kodu, model, hat ve kumaş partisi sabit.</p>
+        <p class="wide muted">@T("{0} set üretildi.",Model.Produced) @T("Geçmişi korumak için iş emri kodu, model, hat ve kumaş partisi sabit.")</p>
         <input type="hidden" name="Input.ProductModelId" value="@Model.Input.ProductModelId"><input type="hidden" name="Input.ProductionLineId" value="@Model.Input.ProductionLineId"><input type="hidden" name="Input.FabricLotId" value="@Model.Input.FabricLotId">
     }
-    <label>İş emri kodu<input asp-for="Input.Code" required readonly></label>
-    <label>Sipariş numarası
+    <label>@T("İş emri kodu")<input asp-for="Input.Code" required readonly></label>
+    <label>@T("Sipariş numarası")
         <input type="hidden" asp-for="Input.OrderNumber">
         <button type="button" class="control request-choice" data-open="requests" disabled="@locked">
-            <span id="selected-number">@(Model.Input.OrderNumber==""?"Sipariş seç":Model.Input.OrderNumber)</span>@Icon("chevron-down")
+            <span id="selected-number">@(Model.Input.OrderNumber==""?T("Sipariş seç"):Model.Input.OrderNumber)</span>@Icon("chevron-down")
         </button>
     </label>
-    <label>Sevkiyat noktası<input asp-for="Input.CustomerName" readonly placeholder="Siparişle birlikte gelir"></label>
-    <label>Ürün modeli<select asp-for="Input.ProductModelId" disabled="@locked" required>
-        <option value="">Ürün seç</option>
-        @foreach(var p in Model.Products){ <option value="@p.Id">@p.Label</option> }
+    <label>@T("Sevkiyat noktası")<input asp-for="Input.CustomerName" readonly placeholder="@T("Siparişle birlikte gelir")"></label>
+    <label>@T("Ürün modeli")<select asp-for="Input.ProductModelId" disabled="@locked" required>
+        <option value="">@T("Ürün seç")</option>
+        @foreach(var p in Model.Products){ <option value="@p.Id">@D(p.Label)</option> }
     </select></label>
-    <label>Üretim hattı ve kontrol makinesi<select asp-for="Input.ProductionLineId" disabled="@locked" required>
-        <option value="">Hat seç</option>
-        @foreach(var p in Model.Lines){ <option value="@p.Id">@p.Label</option> }
+    <label>@T("Üretim hattı ve kontrol makinesi")<select asp-for="Input.ProductionLineId" disabled="@locked" required>
+        <option value="">@T("Hat seç")</option>
+        @foreach(var p in Model.Lines){ <option value="@p.Id">@D(p.Label)</option> }
     </select></label>
-    <label>Kumaş partisi<select asp-for="Input.FabricLotId" disabled="@locked" required>
-        <option value="">Parti seç</option>
-        @foreach(var p in Model.Lots){ <option value="@p.Id">@p.Label</option> }
+    <label>@T("Kumaş partisi")<select asp-for="Input.FabricLotId" disabled="@locked" required>
+        <option value="">@T("Parti seç")</option>
+        @foreach(var p in Model.Lots){ <option value="@p.Id">@D(p.Label)</option> }
     </select></label>
-    <label>Planlanan set<input asp-for="Input.PlannedQuantity" min="@Math.Max(1,Model.Produced)" max="1000000" required></label>
-    <label>Kontrol bölgesi<input asp-for="Input.InspectionArea" required></label>
-    <label>Sipariş tarihi<input type="date" readonly asp-for="Input.ReceivedOn" asp-format="{0:yyyy-MM-dd}" required></label>
-    <label>İş başlangıcı<input type="date" asp-for="Input.StartOn" asp-format="{0:yyyy-MM-dd}" required></label>
-    <label>Teslim tarihi<input type="date" asp-for="Input.DueOn" asp-format="{0:yyyy-MM-dd}" required></label>
-    <p class="muted wide">Hat, ürünün geçtiği istasyonlar grubudur. Yanındaki kod son kullanılan kontrol makinesidir. Planlama uygun makineyi ve operatörü atar.</p>
-    <label class="wide"><input asp-for="Input.IsPriority"> Aynı teslim tarihinde öncelik ver</label>
-    <div class="actions"><a class="control" asp-action="Orders">Vazgeç</a><button class="control primary">Kaydet</button></div>
+    <label>@T("Planlanan set")<input asp-for="Input.PlannedQuantity" min="@Math.Max(1,Model.Produced)" max="1000000" required></label>
+    <label>@T("Kontrol bölgesi")<input asp-for="Input.InspectionArea" required></label>
+    <label>@T("Sipariş tarihi")<input type="date" readonly asp-for="Input.ReceivedOn" asp-format="{0:yyyy-MM-dd}" required></label>
+    <label>@T("İş başlangıcı")<input type="date" asp-for="Input.StartOn" asp-format="{0:yyyy-MM-dd}" required></label>
+    <label>@T("Teslim tarihi")<input type="date" asp-for="Input.DueOn" asp-format="{0:yyyy-MM-dd}" required></label>
+    <p class="muted wide">@T("Hat, ürünün geçtiği istasyonlar grubudur. Yanındaki kod son kullanılan kontrol makinesidir. Planlama uygun makineyi ve operatörü atar.")</p>
+    <label class="wide"><input asp-for="Input.IsPriority"> @T("Aynı teslim tarihinde öncelik ver")</label>
+    <div class="actions"><a class="control" asp-action="Orders">@T("Vazgeç")</a><button class="control primary">@T("Kaydet")</button></div>
 </form>
 
-<dialog id="requests" aria-label="Sipariş seç">
-    <h2>Sipariş seç</h2>
-    <input type="search" placeholder="Sipariş, model veya sevkiyat noktası ara" aria-label="Sipariş ara">
+<dialog id="requests" aria-label="@T("Sipariş seç")">
+    <h2>@T("Sipariş seç")</h2>
+    <input type="search" placeholder="@T("Sipariş, model veya sevkiyat noktası ara")" aria-label="@T("Sipariş ara")">
     @foreach(var r in Model.Requests){
         <button type="button" class="request-row" data-number="@r.Number" data-model="@r.ProductModelId"
             data-quantity="@r.Quantity" data-site="@r.Destination" data-date="@r.ReceivedOn.ToString("yyyy-MM-dd")" data-due="@r.DueOn.ToString("yyyy-MM-dd")">
             <partial name="_Photo" model="new CatalogPhoto(r.ProductModel.Photo,r.ProductModel.ImageKey)" />
-            <span><b>@r.Number · @r.ProductModel.Name</b><small>@r.Destination</small></span>
-            <span>@r.Quantity set<small>Teslim @r.DueOn.ToString("d MMM yyyy",Turkish)</small></span>
+            <span><b>@r.Number · @D(r.ProductModel.Name)</b><small>@D(r.Destination)</small></span>
+            <span>@T("{0} set",r.Quantity)<small>@T("Teslim") @r.DueOn.ToString("d MMM yyyy",Culture)</small></span>
         </button>
     }
-    <p class="muted" hidden="@Model.Requests.Any()">Uygun sipariş bulunamadı.</p>
+    <p class="muted" hidden="@Model.Requests.Any()">@T("Uygun sipariş bulunamadı.")</p>
 </dialog>

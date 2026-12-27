@@ -1,9 +1,9 @@
-<label>Son karar<select required name="decision">
-    <option value="">Karar seçin</option><option value="Accept">Kabul</option>
-    <option value="Rework">Düzeltmeye gönder</option><option value="Hold">Ayır</option>
+<label>@T("Son karar")<select required name="decision">
+    <option value="">@T("Karar seçin")</option><option value="Accept">@T("Kabul")</option>
+    <option value="Rework">@T("Düzeltmeye gönder")</option><option value="Hold">@T("Ayır")</option>
 </select></label>
-<label>Doğrulanan kusur<select name="defect">
-    <option value="">Kusur yok</option>
-    @foreach(var t in (List<DefectType>)ViewBag.Types){<option value="@t.Id">@t.Name</option>}
+<label>@T("Doğrulanan kusur")<select name="defect">
+    <option value="">@T("Kusur yok")</option>
+    @foreach(var t in (List<DefectType>)ViewBag.Types){<option value="@t.Id">@D(t.Name)</option>}
 </select></label>
-<button class="control primary">Kararı onayla</button>
+<button class="control primary">@T("Kararı onayla")</button>

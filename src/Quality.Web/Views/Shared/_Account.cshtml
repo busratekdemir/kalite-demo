@@ -1,0 +1,7 @@
+<div class="account">
+    @if(User.Identity?.IsAuthenticated==true){
+        <span>@T(User.IsInRole(Access.Manager) ? "Üretim Yöneticisi" : "Personel")</span>
+        <form method="post" asp-controller="Account" asp-action="Logout"><button class="bare">@T("Çıkış yap")</button></form>
+    }
+    <partial name="_Language" />
+</div>

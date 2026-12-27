@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Quality.Application.Production;
 using Quality.Web.Models;
 using Quality.Web.ViewModels;
+using static Quality.Web.Localization.Texts;
 
 namespace Quality.Web.Controllers;
 
@@ -22,16 +23,16 @@ public class HomeController(IWorkOrderReader orders, Quality.Infrastructure.Pers
             }
             string? Field(string name) => Request.Query[name].FirstOrDefault() is string s && !string.IsNullOrWhiteSpace(s) ? s.Trim() : null;
             var result=await logs.Read(section,new LogQuery(from,to,Field("q"),code,shift,Field("machine"),
-                Field("status"),Field("defect"),Field("line")),cancellationToken);
+                Field("status"),Field("defect"),Field("line")),cancellationToken,D);
             if(Field("download")=="csv")
             {
-                var text=new StringBuilder("Veri;Seri;Ürün;İş emri;Vardiya günü;Saat;Vardiya;Hat;Makine;Kontrol sırası;Durum;Kusur");
+                var text=new StringBuilder(T("Veri;Seri;Ürün;İş emri;Vardiya günü;Saat;Vardiya;Hat;Makine;Kontrol sırası;Durum;Kusur"));
                 foreach(var r in result.Rows)
                 {
-                    string[] fields=["Kurgusal",r.Serial,r.Product,r.Code,r.Day.ToString("dd.MM.yyyy"),
-                        DashboardViewModel.Time(r.Time),r.Shift,r.Line,r.Machine,r.Sequence.ToString(),
-                        r.Status=="Pending" ? "Bekleyen" : DashboardViewModel.Status(Enum.Parse<Quality.Domain.QualityControl.Decision>(r.Status)),
-                        string.Join(", ",r.Defects)];
+                    string[] fields=[T("Kurgusal"),r.Serial,D(r.Product),r.Code,r.Day.ToString("dd.MM.yyyy"),
+                        DashboardViewModel.Time(r.Time),D(r.Shift),D(r.Line),r.Machine,r.Sequence.ToString(),
+                        r.Status=="Pending" ? T("Bekleyen") : DashboardViewModel.Status(Enum.Parse<Quality.Domain.QualityControl.Decision>(r.Status)),
+                        D(string.Join(", ",r.Defects))];
                     text.AppendLine().AppendJoin(';',fields.Select(Cell));
                 }
                 return File(Encoding.UTF8.GetBytes("\uFEFF"+text),"text/csv; charset=utf-8",$"{section}-{result.From:yyyy-MM-dd}.csv");
@@ -49,12 +50,12 @@ public class HomeController(IWorkOrderReader orders, Quality.Infrastructure.Pers
             return View("Summary",new Management(data,section));
         }
         code ??= "IE-0001";
-        if (!ModelState.IsValid || day?.Year is < 2 or > 9998) return BadRequest("Geçersiz tarih.");
+        if (!ModelState.IsValid || day?.Year is < 2 or > 9998) return BadRequest(T("Geçersiz tarih."));
         if (!DashboardViewModel.Pages.Any(p => p.Key == section)) return NotFound();
         if (section is "machines" or "orders" or "products" or "staff" or "planning")
             return RedirectToAction(section, "Operations");
         var report = await orders.ReadAsync(code, day, shift, cancellationToken);
-        if (report is null) return NotFound("İş emri bulunamadı.");
+        if (report is null) return NotFound(T("İş emri bulunamadı."));
         return View(new DashboardViewModel(report, section));
     }
 
@@ -92,8 +93,8 @@ public class HomeController(IWorkOrderReader orders, Quality.Infrastructure.Pers
         if (report is null) return NotFound();
         var model = new DashboardViewModel(report, "reports");
         bool controls = section == "quality";
-        var csv = new StringBuilder("Veri;İş emri;Seri no;Ürün;Makine;Vardiya;");
-        csv.AppendLine(controls ? "Kontrol tarihi;Kontrol sırası;Durum;Kusurlar" : "Üretim tarihi;Kontrol sayısı;Son durum;Kusurlar");
+        var csv = new StringBuilder(T("Veri;İş emri;Seri no;Ürün;Makine;Vardiya;"));
+        csv.AppendLine(T(controls ? "Kontrol tarihi;Kontrol sırası;Durum;Kusurlar" : "Üretim tarihi;Kontrol sayısı;Son durum;Kusurlar"));
         var rows = controls
             ? report.History.Select(x => (x.Unit, Check: (ControlRecord?)x.Check))
             : report.Units.Select(u => (Unit: u, Check: u.Latest));
@@ -107,11 +108,11 @@ public class HomeController(IWorkOrderReader orders, Quality.Infrastructure.Pers
                 continue;
 
             var station = model.StationFor(unit);
-            string[] fields = ["Kurgusal", report.Order.Code, unit.Serial, report.Order.ProductName,
-                station?.Machine ?? "", station?.Shift ?? "",
+            string[] fields = [T("Kurgusal"), report.Order.Code, unit.Serial, D(report.Order.ProductName),
+                station?.Machine ?? "", D(station?.Shift),
                 ProductionReport.Local(controls ? check!.Time : unit.ProducedAt).ToString("dd.MM.yyyy HH:mm"),
                 (controls ? check!.Sequence : unit.Checks.Length).ToString(), DashboardViewModel.Status(check?.Decision),
-                string.Join(", ", controls ? check!.Defects : unit.Checks.SelectMany(c => c.Defects))];
+                D(string.Join(", ", controls ? check!.Defects : unit.Checks.SelectMany(c => c.Defects)))];
             csv.AppendJoin(';', fields.Select(Cell)).AppendLine();
         }
         return File(Encoding.UTF8.GetBytes("\uFEFF" + csv), "text/csv; charset=utf-8", $"uretim-{model.DateValue}.csv");
@@ -123,6 +124,7 @@ public class HomeController(IWorkOrderReader orders, Quality.Infrastructure.Pers
         return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
 
+    [Microsoft.AspNetCore.Authorization.AllowAnonymous]
     [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
     public IActionResult Error() =>
         View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });

@@ -1,5 +1,8 @@
 "use strict";
 const byId = id => document.getElementById(id);
+// Türkçe metin anahtardır. Sözlük yalnız İngilizce sayfada doludur.
+const texts = JSON.parse(byId("texts")?.textContent || "{}");
+const t = text => texts[text] ?? text;
 const all = selector => Array.from(document.querySelectorAll(selector));
 
 function setupNavigation() {
@@ -120,7 +123,7 @@ function setupPlot(plot) {
             const point = add("point",x(i),y(n));
             point.tabIndex = 0;
             const hint = document.createElement("span");
-            hint.textContent = (mode.selectedIndex && i > 0 ? hour(i-1)+"–" : "") + hour(i)+" · "+n+" set";
+            hint.textContent = (mode.selectedIndex && i > 0 ? hour(i-1)+"–" : "") + hour(i)+" · "+n+" "+t("set");
             point.setAttribute("aria-label",hint.textContent);
             point.append(hint);
         });
@@ -141,9 +144,9 @@ for (const button of all("[data-delete]")) button.onclick = () => {
 if (byId("cancelDelete")) byId("cancelDelete").onclick = () => byId("confirmDelete").close();
 const quick = document.querySelector(".quick");
 if (quick) quick.oninput = () => {
-    const term = quick.value.trim().toLocaleLowerCase("tr-TR");
+    const term = quick.value.trim().toLocaleLowerCase(document.documentElement.lang);
     const rows = all("[data-search]");
-    for (const row of rows) row.hidden = !row.dataset.search.toLocaleLowerCase("tr-TR").includes(term);
+    for (const row of rows) row.hidden = !row.dataset.search.toLocaleLowerCase(document.documentElement.lang).includes(term);
     byId("nothing").hidden = rows.some(x => !x.hidden);
 };
 for (const cell of all("[data-day]")) cell.onclick = () => {
@@ -225,7 +228,7 @@ for(const row of all("[data-info]")) row.onclick=()=>{
     const info=JSON.parse(row.dataset.info);
     const dialog=byId("record-detail");
     dialog.querySelector("h2").textContent=info.Serial+" · "+row.querySelector(".state").textContent;
-    dialog.querySelector("a").href=info.link;
+    dialog.querySelector("a.primary").href=info.link;
     const gallery=dialog.querySelector(".pair-images");
     gallery.replaceChildren();
     function picture(element,caption) {
@@ -249,9 +252,9 @@ for(const row of all("[data-info]")) row.onclick=()=>{
         img.src=photo.source;
         frame.className="marked";
         frame.append(img);
-        picture(frame,photo.name+" · "+(photo.real?"Kontrol görüntüsü":"Temsilî kusur örneği"));
+        picture(frame,photo.name+" · "+(photo.real?t("Kontrol görüntüsü"):t("Temsilî kusur örneği")));
         if(!photo.mask && !photo.boxes.length) continue;
-        const toggle=document.createElement("button"), label=photo.mask?"Kusur maskesi":"Kusurlu bölgeyi göster";
+        const toggle=document.createElement("button"), label=photo.mask?t("Kusur maskesi"):t("Kusurlu bölgeyi göster");
         toggle.className="control compact";
         toggle.textContent=label;
         toggle.setAttribute("aria-pressed","false");
@@ -266,13 +269,13 @@ for(const row of all("[data-info]")) row.onclick=()=>{
             toggle.setAttribute("aria-pressed",String(on));
             if(photo.mask) img.src=on?photo.mask:photo.source;
             for(const box of frame.querySelectorAll("i")) box.hidden=!on;
-            toggle.textContent=on?(photo.mask?"Kumaşa dön":"İşareti gizle"):label;
+            toggle.textContent=on?(photo.mask?t("Kumaşa dön"):t("İşareti gizle")):label;
         };
         frame.parentElement.append(toggle);
     }
     const facts=dialog.querySelector(".facts");
     facts.replaceChildren();
-    for(const [key,value] of [["Tarih",info.date],["Hat ve operatör",info.Line+" · "+info.Employee],["Parti",info.Lot],["Kontrol alanı",info.Area],["Kontrol sırası",info.Sequence],["Düzeltme",info.Action]]){
+    for(const [key,value] of [[t("Tarih"),info.date],[t("Hat ve operatör"),info.Line+" · "+info.Employee],[t("Parti"),info.Lot],[t("Kontrol alanı"),info.Area],[t("Kontrol sırası"),info.Sequence],[t("Düzeltme"),info.Action]]){
         if(!value) continue;
         const item=document.createElement("div"),b=document.createElement("b");
         item.className="detail-row";
@@ -285,7 +288,7 @@ for(const row of all("[data-info]")) row.onclick=()=>{
 document.addEventListener("error",e=>{
     if(e.target.matches?.(".sample-cell img,.pair-images img")){
         e.target.closest("figure")?.querySelector("button")?.remove();
-        e.target.replaceWith(document.createTextNode("Görsel yok"));
+        e.target.replaceWith(document.createTextNode(t("Görsel yok")));
     }
 },true);
 const stateField=document.querySelector(".edit-state [name=state]");
@@ -297,6 +300,11 @@ if(stateField){
     };
     stateField.onchange();
 }
+// Tarayıcının dosya düğmesi kendi dilinde yazılır. Yerine seçilen dildeki düğme gösterilir.
+for (const name of all("[data-file-name]")) {
+    const input=name.parentElement.querySelector("input"), empty=name.textContent;
+    input.onchange=()=>name.textContent=input.files.length>1 ? t("{0} dosya seçildi").replace("{0}",input.files.length) : input.files[0]?.name||empty;
+}
 const pictureInput=document.querySelector("[name=picture]");
 if(pictureInput){
     const preview=byId("photoPreview"), original=preview.firstElementChild;
@@ -305,18 +313,18 @@ if(pictureInput){
         if(url) URL.revokeObjectURL(url);
         preview.replaceChildren(original);
         const file=pictureInput.files[0];
-        byId("pictureName").textContent=file?.name||"Görsel seçin";
+        byId("pictureName").textContent=file?.name||t("Görsel seçin");
         pictureInput.setCustomValidity("");
         if(!file) return;
         if(file.size>5242880 || !["image/jpeg","image/png","image/webp"].includes(file.type)){
-            pictureInput.setCustomValidity("En fazla 5 MB büyüklüğünde bir JPEG, PNG veya WebP seçin.");
+            pictureInput.setCustomValidity(t("En fazla 5 MB büyüklüğünde bir JPEG, PNG veya WebP seçin."));
             pictureInput.reportValidity();
             return;
         }
         const img=new Image();
         img.className="photo uploaded";
-        img.alt="Seçilen fotoğraf";
-        img.onerror=()=>{pictureInput.setCustomValidity("Görsel okunamadı.");pictureInput.reportValidity()};
+        img.alt=t("Seçilen fotoğraf");
+        img.onerror=()=>{pictureInput.setCustomValidity(t("Görsel okunamadı."));pictureInput.reportValidity()};
         img.src=url=URL.createObjectURL(file);
         preview.replaceChildren(img);
     };

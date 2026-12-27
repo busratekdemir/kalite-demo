@@ -1,18 +1,26 @@
 @{
     Layout="_Layout";
-    ViewData["Title"]="Kumaş görüntüsü yükle";
+    ViewData["Title"]=T("Kumaş görüntüsü yükle");
 }
 <main class="ops station">
-    <a class="back" asp-controller="Operations" asp-action="Station">← Operatör istasyonu</a>
-    <h1>Kumaş görüntüsü yükle</h1>
-    <p>Personel · Yalnızca modele tanıtılan kumaşlar listelenir.</p>
+    <partial name="_Account" />
+    <a class="back" asp-controller="Operations" asp-action="Station">@T("← Operatör istasyonu")</a>
+    <h1>@T("Kumaş görüntüsü yükle")</h1>
+    <p>@T("Personel · Yalnızca modele tanıtılan kumaşlar listelenir.")</p>
     @if(TempData["Notice"] is string note){<div class="notice" role="status">@note</div>}
     @if(ViewBag.Options.Count>0){
         <form class="panel edit-state" method="post" asp-action="Send" enctype="multipart/form-data">
-            <label>İş emri ve seri<select name="id" required asp-items="ViewBag.Options"><option value="">Kontrolü seçin</option></select></label>
-            <label>Kumaş yakın planı<input type="file" name="image" accept="image/jpeg,image/png,.png,.jpg" required /></label>
-            <small>JPEG veya PNG · En fazla 5 MB</small>
-            <button class="control primary">Analize gönder</button>
+            <label>@T("İş emri ve seri")<select name="id" required asp-items="ViewBag.Options"><option value="">@T("Kontrolü seçin")</option></select></label>
+            <label>@T("Kumaş yakın planı")<span class="file-control"><span>@T("Dosya seç")</span><span data-file-name>@T("Dosya seçilmedi")</span><input type="file" name="image" accept="image/jpeg,image/png,.png,.jpg" required /></span></label>
+            <small>@T("JPEG veya PNG · En fazla 5 MB")</small>
+            <button class="control primary">@T("Analize gönder")</button>
         </form>
-    }else{<p>Tanıtılan kumaşlarda görüntü bekleyen kontrol yok.</p>}
+    }else{
+        <section class="panel empty-upload">
+            <h2>@T("Şu anda fotoğraf bekleyen kontrol yok")</h2>
+            <p>@T("Düzeltmesi biten bir gri dokuma seti tekrar kontrole gönderildiğinde burada görünür.")</p>
+            @if(ViewBag.Blocked.Count>0){<p>@T("Şu partilerde bekleyen kontroller var, ama yönetici kumaşı henüz modele tanıtmadı: {0}",string.Join(", ",ViewBag.Blocked))</p>}
+            <a class="control" asp-controller="Operations" asp-action="Reworks">@T("Düzeltmeyi bitir")</a>
+        </section>
+    }
 </main>

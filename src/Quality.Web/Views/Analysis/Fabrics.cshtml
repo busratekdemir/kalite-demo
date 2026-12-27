@@ -1,32 +1,32 @@
 @model List<FabricLot>
 @{
     Layout="_Operations";
-    ViewData["Title"]="Kumaşı tanıt";
+    ViewData["Title"]=T("Kumaşı tanıt");
     ViewData["Section"]="quality";
 }
 <div class="manager-head">
-    <h1>Kumaşı tanıt</h1>
-    <a class="control" asp-action="Index">Görüntü inceleme</a>
+    <h1>@T("Kumaşı tanıt")</h1>
+    <a class="control" asp-action="Index">@T("Görüntü inceleme")</a>
 </div>
 <section class="panel">
-    <p class="muted">Kumaşın <b>sağlam</b> yerlerinden fotoğraf yükleyin. Model yeni kareleri bunlarla karşılaştırır. En iyi sonuç için 5 veya daha fazla fotoğraf çekin. Kumaş düz olsun, dikiş ve arka plan görünmesin, mesafe ve ışık değişmesin.</p>
+    <p class="muted">@T("Kumaşın sağlam yerlerinden fotoğraf yükleyin. Model yeni kareleri bunlarla karşılaştırır. En iyi sonuç için 5 veya daha fazla fotoğraf çekin. Kumaş düz olsun, dikiş ve arka plan görünmesin, mesafe ve ışık değişmesin.")</p>
     <form class="edit-state" method="post" asp-action="Learn" enctype="multipart/form-data">
-        <label>Kumaş partisi<select name="id" required><option value="">Partiyi seçin</option>
-            @foreach(var l in Model.Where(l=>l.Code!=FabricLot.PreparedCode)){<option value="@l.Id">@l.Code · @l.Description</option>}
+        <label>@T("Kumaş partisi")<select name="id" required><option value="">@T("Partiyi seçin")</option>
+            @foreach(var l in Model.Where(l=>l.Code!=FabricLot.PreparedCode)){<option value="@l.Id">@l.Code · @D(l.Description)</option>}
         </select></label>
-        <label>Sağlam fotoğraflar (3–10)<input type="file" name="images" multiple required accept="image/jpeg,image/png,.png,.jpg" /></label>
-        <button class="control primary">Kumaşı tanıt</button>
+        <label>@T("Sağlam fotoğraflar (3–10)")<span class="file-control"><span>@T("Dosya seç")</span><span data-file-name>@T("Dosya seçilmedi")</span><input type="file" name="images" multiple required accept="image/jpeg,image/png,.png,.jpg" /></span></label>
+        <button class="control primary">@T("Kumaşı tanıt")</button>
     </form>
 </section>
 <section class="panel">
     <div class="panel-head"><h2>Partiler (@Model.Count)</h2></div>
     @foreach(var l in Model){
         <div class="entry slot">
-            <span><b>@l.Code</b><small>@l.Description</small></span>
-            @if(l.Code==FabricLot.PreparedCode){<span>Hazır model<small>288 sağlam kareyle hazırlandı</small></span>}
-            else if(l.ReferenceProfile!=null){<span>Tanıtıldı<small>@l.ReferencePhotos fotoğraf · @ProductionReport.Local(l.ReferencedAt!.Value).ToString("dd.MM.yyyy HH:mm")</small></span>}
-            else{<span>Tanıtılmadı<small>Görüntü yüklemeye kapalı</small></span>}
+            <span><b>@l.Code</b><small>@D(l.Description)</small></span>
+            @if(l.Code==FabricLot.PreparedCode){<span>@T("Hazır model")<small>@T("288 sağlam kareyle hazırlandı")</small></span>}
+            else if(l.ReferenceProfile!=null){<span>@T("Tanıtıldı")<small>@T("{0} fotoğraf",l.ReferencePhotos) · @ProductionReport.Local(l.ReferencedAt!.Value).ToString("dd.MM.yyyy HH:mm")</small></span>}
+            else{<span>@T("Tanıtılmadı")<small>@T("Görüntü yüklemeye kapalı")</small></span>}
         </div>
     }
-    <p class="muted">Az fotoğrafla tanıtılan kumaşta belirgin delik ve yırtıklar öne çıkar, ince çizgi ve lekeler kaçabilir. Uyarı çıkmaması kumaşın sağlam olduğu anlamına gelmez.</p>
+    <p class="muted">@T("Az fotoğrafla tanıtılan kumaşta belirgin delik ve yırtıklar öne çıkar, ince çizgi ve lekeler kaçabilir. Uyarı çıkmaması kumaşın sağlam olduğu anlamına gelmez.")</p>
 </section>

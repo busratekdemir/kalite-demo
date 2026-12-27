@@ -1,18 +1,19 @@
 @model List<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>
 @{
     Layout="_Layout";
-    ViewData["Title"]="Düzeltmeyi bitir";
+    ViewData["Title"]=T("Düzeltmeyi bitir");
 }
 <main class="ops station">
-    <a class="back" asp-action="Station">← Operatör istasyonu</a>
-    <h1>Düzeltmeyi bitir</h1>
-    <p>Yaptığınız işlemi yazın. Set tekrar kontrole gider, son kararı yönetici verir.</p>
+    <partial name="_Account" />
+    <a class="back" asp-action="Station">@T("← Operatör istasyonu")</a>
+    <h1>@T("Düzeltmeyi bitir")</h1>
+    <p>@T("Yaptığınız işlemi yazın. Set tekrar kontrole gider, son kararı yönetici verir.")</p>
     @if(TempData["Notice"] is string note){<div class="notice" role="status">@note</div>}
     @if(Model.Count>0){
         <form class="panel edit-state" method="post" asp-action="CompleteRework">
-            <label>Düzeltmedeki set (@Model.Count)<select name="id" required asp-items="Model"><option value="">Seti seçin</option></select></label>
-            <label>Yapılan düzeltme<input name="work" required maxlength="200" placeholder="Örneğin ön panel değiştirildi" /></label>
-            <button class="control primary">Tekrar kontrole gönder</button>
+            <label>@T("Düzeltmedeki set") (@Model.Count)<select name="id" required asp-items="Model"><option value="">@T("Seti seçin")</option></select></label>
+            <label>@T("Yapılan düzeltme")<input name="work" required maxlength="200" placeholder="@T("Örneğin ön panel değiştirildi")" /></label>
+            <button class="control primary">@T("Tekrar kontrole gönder")</button>
         </form>
-    }else{<p>Bekleyen düzeltme yok.</p>}
+    }else{<p>@T("Bekleyen düzeltme yok.")</p>}
 </main>

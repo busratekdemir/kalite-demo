@@ -6,7 +6,7 @@ namespace Quality.Infrastructure.Persistence;
 
 public sealed class FactoryLogReader(QualityDbContext db)
 {
-    public async Task<FactoryLog> Read(string section, LogQuery filter, CancellationToken token)
+    public async Task<FactoryLog> Read(string section, LogQuery filter, CancellationToken token, Func<string,string>? translate=null)
     {
         var runs=db.OperationRuns.AsNoTracking().Where(r=>r.OperationType=="Kumaş kontrolü");
         // Vardiyanın başladığı gün, gece yarısından sonraki son 15 dakikayı da kapsar.
@@ -57,7 +57,7 @@ public sealed class FactoryLogReader(QualityDbContext db)
             (filter.Machine==null||filter.Machine==r.Machine) && (filter.Line==null||filter.Line==r.Line) &&
             (filter.Status==null||filter.Status==r.Status||filter.Status=="defects" && r.Defects.Length>0) &&
             (filter.Defect==null||r.Defects.Contains(filter.Defect)) &&
-            (filter.Q==null||tr.IndexOf($"{r.Serial} {r.Product} {r.Code} {r.Lot} {r.Employee}",filter.Q.Trim(),
+            (filter.Q==null||tr.IndexOf($"{r.Serial} {r.Product} {translate?.Invoke(r.Product)} {r.Code} {r.Lot} {r.Employee}",filter.Q.Trim(),
                 CompareOptions.IgnoreCase|CompareOptions.IgnoreNonSpace)>=0 || r.Code.Contains(filter.Q,StringComparison.OrdinalIgnoreCase)))
             .OrderByDescending(r=>r.Time).ThenBy(r=>r.Serial).ToArray();
         return new(section,filter,from,to,rows,

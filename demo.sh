@@ -63,7 +63,7 @@ reset() {
     createdb -O quality_demo_app -T $BASE $DB
     # Açık panel eski bağlantıları bıraksın.
     if lsof -nP -iTCP:$PORT -sTCP:LISTEN >/dev/null; then
-        for _ in $(seq 10); do ready "http://localhost:$PORT/Analysis" && break; sleep .5; done
+        for _ in $(seq 10); do ready "http://localhost:$PORT/health/ready" && break; sleep .5; done
     fi
     echo "Demo verisi başa alındı."
 }
@@ -72,10 +72,11 @@ check() {
     local bad=0
     say() { if [ "$2" = ok ]; then echo "  ✓ $1"; else echo "  ✗ $1"; bad=1; fi; }
     ready http://127.0.0.1:8000/health/ready && say "Analiz servisi (8000)" ok || say "Analiz servisi (8000)" no
-    ready "http://localhost:$PORT/Analysis" && say "Demo paneli ($PORT)" ok || say "Demo paneli ($PORT)" no
+    ready "http://localhost:$PORT/health/ready" && say "Demo paneli ($PORT)" ok || say "Demo paneli ($PORT)" no
     [ "$(psql -d $DB -Atc 'SELECT (SELECT count(*) FROM "AnalysisJobs")+(SELECT count(*) FROM "Plans")+(SELECT count(*) FROM "FabricLots" WHERE "ReferenceProfile" IS NOT NULL)' 2>/dev/null)" = 0 ] \
         && say "Demo verisi başlangıç hâlinde" ok || say "Demo verisi değişmiş, ./demo.sh sifirla çalıştır" no
-    curl -s "http://localhost:$PORT/Analysis/Upload" | grep -q SET-0010 && say "SET-0010 fotoğraf bekliyor" ok || say "SET-0010 fotoğraf bekliyor" no
+    [ "$(psql -d $DB -Atc "SELECT count(*) FROM \"Inspections\" i JOIN \"OperationRuns\" o ON o.\"Id\"=i.\"OperationRunId\" JOIN \"ProductionUnits\" u ON u.\"Id\"=o.\"ProductionUnitId\" LEFT JOIN \"Reviews\" r ON r.\"InspectionId\"=i.\"Id\" WHERE u.\"SerialNumber\"='SET-0010' AND i.\"ImageKey\" IS NULL AND r.\"Id\" IS NULL" 2>/dev/null)" = 1 ] \
+        && say "SET-0010 fotoğraf bekliyor" ok || say "SET-0010 fotoğraf bekliyor" no
     [ "$(find "$PHOTOS" -type f 2>/dev/null | wc -l | tr -d ' ')" -ge 9 ] && say "Demo fotoğrafları: $PHOTOS" ok || say "Demo fotoğrafları" no
     return $bad
 }

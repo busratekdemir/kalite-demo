@@ -1,8 +1,13 @@
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Npgsql;
 using Quality.Infrastructure.Persistence;
 
@@ -16,7 +21,10 @@ public sealed class PostgresFixture : IAsyncLifetime
 {
     private readonly string schema = $"test_{Guid.NewGuid():N}";
     private readonly string connectionString;
+    /// <summary>Yönetici olarak giriş yapılmış sayılır. X-Role başlığı başka bir rol seçer.</summary>
     public WebApplicationFactory<Program> Factory { get; }
+    /// <summary>Gerçek giriş ekranı ve çerezle çalışır.</summary>
+    public WebApplicationFactory<Program> SignedOut { get; }
 
     public PostgresFixture()
     {
@@ -29,13 +37,15 @@ public sealed class PostgresFixture : IAsyncLifetime
         settings.SearchPath = $"{schema},public";
         settings.Pooling = false;
         connectionString = settings.ConnectionString;
-        Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
+        SignedOut = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
         {
             web.UseSetting("ConnectionStrings:Quality", connectionString);
             // Kuyruk çalışanı kapalı. Testler çalışan bir analiz servisine istek göndermez.
             web.ConfigureTestServices(services => services.Remove(services.Single(x =>
                 x.ImplementationType == typeof(Quality.Web.Controllers.AnalysisWorker))));
         });
+        Factory = SignedOut.WithWebHostBuilder(web => web.ConfigureTestServices(services => services
+            .AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestSignIn>("test", null)));
     }
 
     public QualityDbContext OpenContext() => new(
@@ -54,9 +64,21 @@ public sealed class PostgresFixture : IAsyncLifetime
     public async Task DisposeAsync()
     {
         await Factory.DisposeAsync();
+        await SignedOut.DisposeAsync();
         await using var db = OpenContext();
         using var builder = new NpgsqlCommandBuilder();
         var dropSchema = "DROP SCHEMA " + builder.QuoteIdentifier(schema) + " CASCADE";
         await db.Database.ExecuteSqlRawAsync(dropSchema);
+    }
+}
+
+public sealed class TestSignIn(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+    : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+{
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        var role = Request.Headers["X-Role"].FirstOrDefault() ?? "Manager";
+        var identity = new ClaimsIdentity([new(ClaimTypes.Name, "demo-" + role.ToLowerInvariant()), new(ClaimTypes.Role, role)], "test");
+        return Task.FromResult(AuthenticateResult.Success(new(new ClaimsPrincipal(identity), "test")));
     }
 }

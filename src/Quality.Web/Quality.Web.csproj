@@ -15,4 +15,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Localization/en.json" LogicalName="en.json" />
+    <Content Remove="Localization/en.json" />
+  </ItemGroup>
+
 </Project>

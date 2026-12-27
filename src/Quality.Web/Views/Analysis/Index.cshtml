@@ -3,7 +3,7 @@
 @using System.Globalization
 @{
     Layout="_Operations";
-    ViewData["Title"]="Görüntü inceleme";
+    ViewData["Title"]=T("Görüntü inceleme");
     ViewData["Section"]="quality";
     var rechecks=(List<Inspection>)ViewBag.Rechecks;
     // Form açıkken sayfa kendiliğinden yenilenmez.
@@ -11,29 +11,29 @@
     string Percent(double value) => value.ToString("0.####%",CultureInfo.InvariantCulture);
 }
 <div class="manager-head">
-    <h1>Görüntü inceleme</h1>
+    <h1>@T("Görüntü inceleme")</h1>
     <div class="actions">
-        <a class="control" asp-action="Fabrics">Kumaşı tanıt</a>
-        <a class="control" asp-controller="Home" asp-route-section="quality" asp-action="Index">Kalite Kontrol</a>
+        <a class="control" asp-action="Fabrics">@T("Kumaşı tanıt")</a>
+        <a class="control" asp-controller="Home" asp-route-section="quality" asp-action="Index">@T("Kalite Kontrol")</a>
     </div>
 </div>
 @if(rechecks.Count>0){
     <section class="panel">
-        <div class="panel-head"><h2>Tekrar kontrol (@rechecks.Count)</h2></div>
-        <p class="muted">Düzeltmesi biten setler. Fotoğraf zorunlu değil.</p>
+        <div class="panel-head"><h2>@T("Tekrar kontrol") (@rechecks.Count)</h2></div>
+        <p class="muted">@T("Düzeltmesi biten setler. Fotoğraf zorunlu değil.")</p>
         @foreach(var i in rechecks){
             var set=i.OperationRun.ProductionUnit;
             <form method="post" asp-action="Recheck" class="edit-state">
                 <input type="hidden" name="id" value="@i.Id" />
                 <div style="flex:1 1 14rem"><b>@set.SerialNumber</b> · @set.WorkOrder.Code<br />
-                    <small>@i.Sequence. kontrol · @i.PreviousRework!.Review.Reason → @i.PreviousRework.ActionTaken</small></div>
+                    <small>@T("{0}. kontrol",i.Sequence) · @D(i.PreviousRework!.Review.Reason) → @D(i.PreviousRework.ActionTaken)</small></div>
                 <partial name="_Decision" />
             </form>
         }
     </section>
 }
-<p>Tüm dönemler · Son 50 yükleme, bekleyenler önce</p>
-@if(Model.Count==0){<p class="panel">Henüz görüntü yüklenmedi.</p>}
+<p>@T("Tüm dönemler · Son 50 yükleme, bekleyenler önce")</p>
+@if(Model.Count==0){<p class="panel">@T("Henüz görüntü yüklenmedi.")</p>}
 @if(rechecks.Count==0 && Model.Any(j=>waiting(j)) && !Model.Any(j=>j.Inspection.Review==null && !waiting(j))){
     <script>setTimeout(()=>location.reload(),3000)</script>
 }
@@ -43,7 +43,7 @@
     var review=j.Inspection.Review;
     <article class="panel inspection-card">
         <div style="position:relative">
-            <img src="@Url.Action("Photo",new{id=j.Id})" alt="@unit.SerialNumber kumaş görüntüsü" style="display:block;width:100%" />
+            <img src="@Url.Action("Photo",new{id=j.Id})" alt="@T("{0} kumaş görüntüsü",unit.SerialNumber)" style="display:block;width:100%" />
             @if(p!=null){
                 foreach(var box in JsonSerializer.Deserialize<Quality.Application.Vision.Region[]>(p.RegionsJson)!){
                     <span style="position:absolute;border:2px solid #e63946;pointer-events:none;left:@Percent(box.X);top:@Percent(box.Y);width:@Percent(box.Width);height:@Percent(box.Height)"></span>
@@ -51,20 +51,20 @@
             }
         </div>
         <div>
-            <p>@unit.WorkOrder.Code · @unit.WorkOrder.FabricLot.Code · @j.Inspection.Area</p>
+            <p>@unit.WorkOrder.Code · @unit.WorkOrder.FabricLot.Code · @D(j.Inspection.Area)</p>
             <h2>@unit.SerialNumber</h2>
             @if(p!=null){
-                <h3>@(p.Score>=p.Threshold?"Şüpheli bölge uyarısı":"Uyarı yok")</h3>
-                <p>Skor @p.Score.ToString("F2") · Eşik @p.Threshold.ToString("F2")</p>
+                <h3>@(p.Score>=p.Threshold?T("Şüpheli bölge uyarısı"):T("Uyarı yok"))</h3>
+                <p>@T("Skor") @p.Score.ToString("F2") · @T("Eşik") @p.Threshold.ToString("F2")</p>
                 <small>@p.ModelVersion · @p.InferenceMs ms</small>
-                <p><a asp-action="Photo" asp-route-id="@j.Id" target="_blank">Özgün görüntüyü aç ↗</a></p>
-            }else if(j.Status==AnalysisStatus.Failed){<p>Analiz alınamadı. Elle inceleyin.</p>}
-            else if(j.Attempts>0){<p role="status">Servise ulaşılamadı (@j.Attempts/@AnalysisJob.MaxAttempts). Yeniden denenecek. Beklemeden elle karar verebilirsiniz. <a asp-action="Index">Yenile</a></p>}
-            else{<p role="status">Görüntü analiz ediliyor… <a asp-action="Index">Yenile</a></p>}
+                <p><a asp-action="Photo" asp-route-id="@j.Id" target="_blank">@T("Özgün görüntüyü aç ↗")</a></p>
+            }else if(j.Status==AnalysisStatus.Failed){<p>@T("Analiz alınamadı. Elle inceleyin.")</p>}
+            else if(j.Attempts>0){<p role="status">@T("Servise ulaşılamadı ({0}/{1}). Yeniden denenecek. Beklemeden elle karar verebilirsiniz.",j.Attempts,AnalysisJob.MaxAttempts) <a asp-action="Index">@T("Yenile")</a></p>}
+            else{<p role="status">@T("Görüntü analiz ediliyor…") <a asp-action="Index">@T("Yenile")</a></p>}
             @if(review!=null && review.PredictionId!=p?.Id){
-                <p>Ek analiz · Önceki yönetici kararı geçerli.</p>
+                <p>@T("Ek analiz · Önceki yönetici kararı geçerli.")</p>
             }else if(review!=null){
-                <h3>Onaylandı · @(review.Decision switch {Decision.Accept=>"Kabul",Decision.Hold=>"Ayrıldı",_=>"Düzeltme"}) @review.Reason</h3>
+                <h3>@T("Onaylandı") · @Status(review.Decision) @D(review.Reason)</h3>
             }else if(!waiting(j)){
                 <form method="post" asp-action="Approve" class="edit-state">
                     <input type="hidden" name="id" value="@j.Id" />

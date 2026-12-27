@@ -8,27 +8,27 @@
 }
 <section class="panel list-panel">
     <div class="panel-head">
-        <h2>@(recent ? "Son kontroller" : units ? "Üretilen setler" : "Kontrol geçmişi")</h2>
+        <h2>@(recent ? T("Son kontroller") : units ? T("Üretilen setler") : T("Kontrol geçmişi"))</h2>
         @if (recent)
         {
-            <a href="@Url.Action("Index",Model.Route("quality"))">Tümünü gör @Icon("arrow-right")</a>
+            <a href="@Url.Action("Index",Model.Route("quality"))">@T("Tümünü gör") @Icon("arrow-right")</a>
         }
         else
         {
             <label class="control select compact">
-                <select id="status" aria-label="Durum">
-                    <option value="">Tüm durumlar</option>
+                <select id="status" aria-label="@T("Durum")">
+                    <option value="">@T("Tüm durumlar")</option>
                     @foreach (var state in new Decision?[] { Decision.Accept, Decision.Rework, null, Decision.Hold })
                     {
                         <option value="@(state?.ToString() ?? "Pending")">@Status(state)</option>
                     }
-                    @if (!units) { <option value="defects">Kusurlu kontroller</option> }
+                    @if (!units) { <option value="defects">@T("Kusurlu kontroller")</option> }
                 </select>@Icon("chevron-down")
             </label>
         }
     </div>
     <table class="checks">
-        <thead><tr><th>Seri no</th><th class="product">Ürün</th><th class="machine">Makine</th><th>Saat</th><th>Durum</th><th></th></tr></thead>
+        <thead><tr><th>@T("Seri no")</th><th class="product">@T("Ürün")</th><th class="machine">@T("Makine")</th><th>@T("Saat")</th><th>@T("Durum")</th><th></th></tr></thead>
         <tbody>
         @foreach (var row in records)
         {
@@ -37,7 +37,7 @@
             var decision = check?.Decision;
             <tr data-status="@(decision?.ToString() ?? "Pending")" data-defects="@(check?.Defects.Length ?? 0)">
                 <td><button class="row-open" data-open="set-@unit.Serial">@unit.Serial</button></td>
-                <td class="product">@Model.Report.Order.ProductName</td>
+                <td class="product">@D(Model.Report.Order.ProductName)</td>
                 <td class="machine">@(Model.StationFor(unit)?.Machine ?? "—")</td>
                 <td>@Time(units || check == null ? unit.ProducedAt : check.Time)</td>
                 <td><span class="badge @decision">@Status(decision)</span></td>
@@ -46,5 +46,5 @@
         }
         </tbody>
     </table>
-    <p id="no-records" class="muted" hidden="@records.Any()">Bu seçimde kayıt bulunamadı.</p>
+    <p id="no-records" class="muted" hidden="@records.Any()">@T("Bu seçimde kayıt bulunamadı.")</p>
 </section>

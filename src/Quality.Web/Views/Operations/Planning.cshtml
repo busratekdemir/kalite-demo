@@ -1,12 +1,12 @@
 @model PlanningViewModel
 @{
-    ViewData["Title"]="Planlama"; ViewData["Section"]="planning";
+    ViewData["Title"]=T("Planlama"); ViewData["Section"]="planning";
     var plan=Model.Selected!;
     var finish=plan.Start.AddDays(plan.Horizon-1);
     var trend=Trend.Make(plan.Start,finish,plan.Slots.Select(s=>(s.Day,s.Quantity)));
     var risks=plan.Orders.Count(o=>Scheduler.LateUnits(o,plan.Slots,plan.Start,plan.Horizon)>0);
     string Clock(RunSlot s,int minute) => TimeOnly.MinValue.AddMinutes(Scheduler.Offset(s.Shift)+minute).ToString("HH:mm");
-    string Day(DateOnly d)=>d.ToString("d MMM",Turkish);
+    string Day(DateOnly d)=>d.ToString("d MMM",Culture);
 }
 @{
     bool preview=Model.Stamp!=null;
@@ -14,88 +14,88 @@
     string period=ViewData["Period"] as string??(plan.Horizon switch {1=>"day",7=>"week",>=365=>"year",_=>"month"});
     var before=Model.Previous;
 }
-<a class="back" asp-action="Planning">← Planlanmamış işler</a>
+<a class="back" asp-action="Planning">@T("← Planlanmamış işler")</a>
 <div class="manager-head">
-    <div><h1>@(preview?"Plan önerisi":"Onaylı plan")</h1>
-    <p>@Day(plan.Start) – @Day(finish) · @plan.People operatör · @plan.Slots.Select(x=>x.Machine).Distinct().Count() makine</p></div>
+    <div><h1>@(preview?T("Plan önerisi"):T("Onaylı plan"))</h1>
+    <p>@Day(plan.Start) – @Day(finish) · @T("{0} operatör",plan.People) · @T("{0} makine",plan.Slots.Select(x=>x.Machine).Distinct().Count())</p></div>
     @if(preview){
         <form method="post" asp-action="Approve" class="actions">
             <input type="hidden" name="start" value="@start"><input type="hidden" name="period" value="@period">
             <input type="hidden" name="arrival" value="@Model.Arrival.ToString()">
             <input type="hidden" name="alternate" value="@plan.AlternateCrew.ToString()">
             <input type="hidden" name="stamp" value="@Model.Stamp">
-            <a asp-action="Planning" class="control">Vazgeç</a>
-            <button class="control primary" disabled="@(plan.Scheduled==0)">Onayla ve kaydet</button>
+            <a asp-action="Planning" class="control">@T("Vazgeç")</a>
+            <button class="control primary" disabled="@(plan.Scheduled==0)">@T("Onayla ve kaydet")</button>
         </form>
     }else{
-        <a class="control primary" asp-action="Proposal" asp-route-start="@Model.Tomorrow.ToString("yyyy-MM-dd")" asp-route-period="@period" asp-route-alternate="@(!plan.AlternateCrew)">Yeni öneri</a>
+        <a class="control primary" asp-action="Proposal" asp-route-start="@Model.Tomorrow.ToString("yyyy-MM-dd")" asp-route-period="@period" asp-route-alternate="@(!plan.AlternateCrew)">@T("Yeni öneri")</a>
     }
 </div>
 @if(preview){
-    <p class="proposal-note">Henüz kaydedilmedi. @plan.Scheduled set için vardiyalar oluşturuldu. @plan.Unscheduled set plan dışında.
+    <p class="proposal-note">@T("Henüz kaydedilmedi. {0} set için vardiyalar oluşturuldu. {1} set plan dışında.",plan.Scheduled,plan.Unscheduled)
         @if(before!=null){
             var prior=before.ByArrival?before with {Slots=before.ArrivalSlots!}:before;
             var changed=plan.Slots.Count(s=>!prior.Slots.Contains(s));
-            <br/><text>Onaylı planda @prior.Scheduled set vardı. @changed görev yeni veya değişti. Onaylarsanız bu öneri mevcut planın yerini alır.</text>
+            <br/><text>@T("Onaylı planda {0} set vardı. {1} görev yeni veya değişti. Onaylarsanız bu öneri mevcut planın yerini alır.",prior.Scheduled,changed)</text>
         }
     </p>
 }else{
-    <p class="proposal-note">Onay zamanı · @ProductionReport.Local(Model.Created!.Value).ToString("dd.MM.yyyy HH:mm") · @(Model.Arrival?"Geliş sırası":"Teslim önceliği")
-    @if(Model.Stale){<strong> İşler değişti. Yeni öneri oluşturun.</strong>}</p>
+    <p class="proposal-note">@T("Onay zamanı") · @ProductionReport.Local(Model.Created!.Value).ToString("dd.MM.yyyy HH:mm") · @(Model.Arrival?T("Geliş sırası"):T("Teslim önceliği"))
+    @if(Model.Stale){<strong> @T("İşler değişti. Yeni öneri oluşturun.")</strong>}</p>
 }
 <section class="panel analytics plan-chart">
     <div class="totals">
-        <div>Açık set<strong>@Model.Orders.Sum(x=>x.Remaining)</strong></div>
-        <div>Planlanan set<strong>@plan.Scheduled</strong></div>
-        <div>Riskli iş<strong>@risks</strong></div>
+        <div>@T("Açık set")<strong>@Model.Orders.Sum(x=>x.Remaining)</strong></div>
+        <div>@T("Planlanan set")<strong>@plan.Scheduled</strong></div>
+        <div>@T("Riskli iş")<strong>@risks</strong></div>
     </div>
     <div>
-        <h3>@Day(plan.Start) – @Day(finish) · Planlanan set</h3>
+        <h3>@Day(plan.Start) – @Day(finish) · @T("Planlanan set")</h3>
         <partial name="_Columns" model="trend" />
     </div>
 </section>
 <section class="panel delivery">
-    <div class="panel-head"><h2>Teslim takvimi</h2><a asp-action="Orders">İş emirleri @Icon("arrow-right")</a></div>
-    @if(plan.Orders.Length==0){<p class="no-rows">Açık iş emri yok.</p>}
+    <div class="panel-head"><h2>@T("Teslim takvimi")</h2><a asp-action="Orders">@T("İş emirleri") @Icon("arrow-right")</a></div>
+    @if(plan.Orders.Length==0){<p class="no-rows">@T("Açık iş emri yok.")</p>}
     @foreach(var o in plan.Orders){
         var slots=plan.Slots.Where(s=>s.Order==o.Code).ToArray();
         var scheduled=slots.Sum(x=>x.Quantity);
         var late=Scheduler.LateUnits(o,plan.Slots,plan.Start,plan.Horizon);
-        var status=late>0 ? $"{late} set riskte" : scheduled<o.Remaining ? "Plan dışında" : "Zamanında";
+        var status=late>0 ? T("{0} set riskte",late) : scheduled<o.Remaining ? T("Plan dışında") : T("Zamanında");
         <details>
             <summary>
-                <span class="model-name"><partial name="_Photo" model="new CatalogPhoto(o.Photo,o.ImageKey)" /><span>@o.Product<small>@o.Code · @o.Customer</small></span></span>
-                <span><span class="state @WorkState.Tone(o.State)">@o.State</span><small>@o.Reason</small></span>
-                <span>@Day(o.StartOn??o.Received) – @Day(o.Due)<small>Başlangıç – teslim</small></span>
-                <span><progress max="@o.Remaining" value="@scheduled"></progress><small>@scheduled / @o.Remaining set planlandı</small></span>
+                <span class="model-name"><partial name="_Photo" model="new CatalogPhoto(o.Photo,o.ImageKey)" /><span>@D(o.Product)<small>@o.Code · @D(o.Customer)</small></span></span>
+                <span><span class="state @WorkState.Tone(o.State)">@D(o.State)</span><small>@D(o.Reason)</small></span>
+                <span>@Day(o.StartOn??o.Received) – @Day(o.Due)<small>@T("Başlangıç – teslim")</small></span>
+                <span><progress max="@o.Remaining" value="@scheduled"></progress><small>@T("{0} / {1} set planlandı",scheduled,o.Remaining)</small></span>
                 <span class="state @(late>0?"Rework":scheduled<o.Remaining?"idle":"Accept")">@status</span>
                 @Icon("chevron-down")
             </summary>
             <div class="plan-log">
                 @if(slots.Length==0){
-                    <p>@(o.State==WorkState.Paused?"Devam etmek için iş emrini yeniden başlatın.":(o.StartOn??o.Received)>finish?"Başlangıç bu dönemin dışında.":"Uygun makine, süre veya çalışan bulunamadı.")</p>
+                    <p>@(o.State==WorkState.Paused?T("Devam etmek için iş emrini yeniden başlatın."):(o.StartOn??o.Received)>finish?T("Başlangıç bu dönemin dışında."):T("Uygun makine, süre veya çalışan bulunamadı."))</p>
                 }
                 @foreach(var slot in slots){
                     <div>
-                        <b>@Day(slot.Day) · @(slot.Shift==0?"Sabah":"Akşam")</b>
-                        <span>@Clock(slot,slot.StartMinute) – @Clock(slot,slot.StartMinute+slot.Minutes)@(Scheduler.Offset(slot.Shift)+slot.StartMinute+slot.Minutes>=1440?" (+1 gün)":"")</span>
-                        <span>@slot.Employee · @slot.Machine</span><b>@slot.Quantity set</b>
+                        <b>@Day(slot.Day) · @(slot.Shift==0?T("Sabah"):T("Akşam"))</b>
+                        <span>@Clock(slot,slot.StartMinute) – @Clock(slot,slot.StartMinute+slot.Minutes)@(Scheduler.Offset(slot.Shift)+slot.StartMinute+slot.Minutes>=1440?T(" (+1 gün)"):"")</span>
+                        <span>@slot.Employee · @slot.Machine</span><b>@T("{0} set",slot.Quantity)</b>
                     </div>
                 }
-                <a class="order-link" asp-action="Order" asp-route-id="@o.Id">İş emrini düzenle @Icon("arrow-right")</a>
+                <a class="order-link" asp-action="Order" asp-route-id="@o.Id">@T("İş emrini düzenle") @Icon("arrow-right")</a>
             </div>
         </details>
     }
 </section>
 <details class="panel how" open="@Model.Arrival">
-    <summary>Planları karşılaştır · @plan.People operatör · %@plan.Load kapasite</summary>
+    <summary>@T("Planları karşılaştır") · @T("{0} operatör",plan.People) · @T("%{0} kapasite",plan.Load)</summary>
     @if(preview){
     <div class="switch">
-        <a asp-action="Proposal" asp-route-start="@start" asp-route-period="@period" asp-route-alternate="@plan.AlternateCrew" aria-current="@(!Model.Arrival?"true":null)">Teslime göre · @Model.Plan!.Late set riskte</a>
-        <a asp-action="Proposal" asp-route-start="@start" asp-route-period="@period" asp-route-alternate="@plan.AlternateCrew" asp-route-arrival="true" aria-current="@(Model.Arrival?"true":null)">Geliş sırasıyla · @plan.FifoLate set riskte</a>
+        <a asp-action="Proposal" asp-route-start="@start" asp-route-period="@period" asp-route-alternate="@plan.AlternateCrew" aria-current="@(!Model.Arrival?"true":null)">@T("Teslime göre") · @T("{0} set riskte",Model.Plan!.Late)</a>
+        <a asp-action="Proposal" asp-route-start="@start" asp-route-period="@period" asp-route-alternate="@plan.AlternateCrew" asp-route-arrival="true" aria-current="@(Model.Arrival?"true":null)">@T("Geliş sırasıyla") · @T("{0} set riskte",plan.FifoLate)</a>
     </div>
-    }else{<p>Teslim önceliğiyle @Model.Plan!.Late, geliş sırasıyla @plan.FifoLate set riskte.</p>}
-    <p>Sabah 06.00–14.15, akşam 14.15–00.15. Bir kişi günde en fazla bir vardiyada çalışır. Yalnız deneyimli ve müsait çalışanlar seçilir. Ay ve yıl seçimi plan başlangıcından itibaren hesaplanır.</p>
-    <p>İşler kendi başlangıçlarından önce planlanmaz. Duraklatılmış işler ve personel yeniden başlatılana kadar bekler. Geçici molanın gelecek vardiyadan önce biteceği varsayılır. Kapasite brüttür. İzin, tatil ve duruş süreleri düşülmez.</p>
-    <p>Riskli setler, seçili dönemin sonuna kadar teslimi gereken ve zamanında yetişmeyen miktardır. Yalnızca onaylanan dağılım geçerli plan olur. Yeni öneride eşit yükteki çalışanlara dönüşümlü öncelik verilir. Gerçek atamaları değiştirmez.</p>
+    }else{<p>@T("Teslim önceliğiyle {0}, geliş sırasıyla {1} set riskte.",Model.Plan!.Late,plan.FifoLate)</p>}
+    <p>@T("Sabah 06.00–14.15, akşam 14.15–00.15. Bir kişi günde en fazla bir vardiyada çalışır. Yalnız deneyimli ve müsait çalışanlar seçilir. Ay ve yıl seçimi plan başlangıcından itibaren hesaplanır.")</p>
+    <p>@T("İşler kendi başlangıçlarından önce planlanmaz. Duraklatılmış işler ve personel yeniden başlatılana kadar bekler. Geçici molanın gelecek vardiyadan önce biteceği varsayılır. Kapasite brüttür. İzin, tatil ve duruş süreleri düşülmez.")</p>
+    <p>@T("Riskli setler, seçili dönemin sonuna kadar teslimi gereken ve zamanında yetişmeyen miktardır. Yalnızca onaylanan dağılım geçerli plan olur. Yeni öneride eşit yükteki çalışanlara dönüşümlü öncelik verilir. Gerçek atamaları değiştirmez.")</p>
 </details>

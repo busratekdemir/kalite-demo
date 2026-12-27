@@ -82,7 +82,7 @@ public sealed class CatalogService(QualityDbContext db)
             await db.WorkOrders.FindAsync(input.Id);
         if (order == null) return "İş emri bulunamadı.";
         var produced = await db.ProductionUnits.CountAsync(u => u.WorkOrderId == input.Id);
-        if (input.PlannedQuantity < produced) return $"Miktar üretilmiş {produced} setten az olamaz.";
+        if (input.PlannedQuantity < produced) return "Miktar üretilmiş set sayısından az olamaz.";
         if (produced > 0 && (order.ProductModelId != input.ProductModelId || order.FabricLotId != input.FabricLotId ||
             order.ProductionLineId != input.ProductionLineId || code != order.Code))
             return "Üretim başladıktan sonra kod, ürün, hat ve parti değiştirilemez.";

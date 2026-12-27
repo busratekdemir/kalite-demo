@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Mvc.Rendering;
@@ -6,6 +7,7 @@ using Quality.Domain.QualityControl;
 using Quality.Application.Production;
 using Quality.Infrastructure.Persistence;
 using Quality.Web.ViewModels;
+using static Quality.Web.Localization.Texts;
 
 namespace Quality.Web.Controllers;
 
@@ -36,6 +38,7 @@ public sealed class OperationsController(CatalogService catalog, PlanningService
     }
 
     [HttpGet]
+    [Authorize(Policy=Access.Floor)]
     public async Task<IActionResult> Station()
     {
         ViewData["Staff"]=await db.Employees.OrderBy(e=>e.DisplayName).AsNoTracking().ToArrayAsync();
@@ -43,36 +46,40 @@ public sealed class OperationsController(CatalogService catalog, PlanningService
     }
 
     [HttpPost]
+    [Authorize(Policy=Access.Floor)]
     public async Task<IActionResult> ReportState(long person,long order,string state,string? reason)
     {
         var job=await db.WorkOrders.SingleOrDefaultAsync(o=>o.Id==order && o.Units.Count<o.PlannedQuantity);
         if(job==null || state is not (WorkState.Active or WorkState.Break or WorkState.Paused))
-            return Notice("Açık iş emri ve geçerli bir durum seçin.",nameof(Station));
+            return Notice(T("Açık iş emri ve geçerli bir durum seçin."),nameof(Station));
         if(WorkState.NeedsReason(state) && (string.IsNullOrWhiteSpace(reason) || reason.Length>120))
-            return Notice("Mola veya duruş nedenini girin.",nameof(Station));
+            return Notice(T("Mola veya duruş nedenini girin."),nameof(Station));
         job.State=state;
         job.StateReason=WorkState.NeedsReason(state)?reason!.Trim():null;
         var error=await catalog.SetStaffState(person,state,reason);
-        return Notice(error??$"{job.Code} · {state} bildirildi.",nameof(Station));
+        return Notice(error is null ? T("{0} · {1} bildirildi.",job.Code,D(state)) : T(error),nameof(Station));
     }
 
     private IQueryable<Rework> OpenReworks => db.Reworks.Where(r=>r.CompletedAt==null && r.FollowUp==null);
 
     [HttpGet]
-    public async Task<IActionResult> Reworks() => View(await OpenReworks.OrderBy(r=>r.OpenedAt).ThenBy(r=>r.Id)
+    [Authorize(Policy=Access.Floor)]
+    public async Task<IActionResult> Reworks() => View((await OpenReworks.OrderBy(r=>r.OpenedAt).ThenBy(r=>r.Id)
         .Select(r=>new SelectListItem(r.Review.Inspection.OperationRun.ProductionUnit.WorkOrder.Code+" · "+
-            r.Review.Inspection.OperationRun.ProductionUnit.SerialNumber+" · "+r.Review.Reason,r.Id.ToString())).ToListAsync());
+            r.Review.Inspection.OperationRun.ProductionUnit.SerialNumber+" · "+r.Review.Reason,r.Id.ToString())).ToListAsync())
+        .Select(x=>new SelectListItem(D(x.Text),x.Value)).ToList());
 
     [HttpPost]
+    [Authorize(Policy=Access.Floor)]
     public async Task<IActionResult> CompleteRework(long id,string? work)
     {
         work=work?.Trim();
         if(!ModelState.IsValid || string.IsNullOrEmpty(work) || work.Length>200)
-            return Notice("Yapılan düzeltmeyi en fazla 200 karakterle yazın.",nameof(Reworks));
+            return Notice(T("Yapılan düzeltmeyi en fazla 200 karakterle yazın."),nameof(Reworks));
         await using var transaction=await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Reworks" WHERE "Id"={id} FOR UPDATE""");
         var rework=await OpenReworks.Include(r=>r.Review.Inspection.OperationRun.ProductionUnit).SingleOrDefaultAsync(r=>r.Id==id);
-        if(rework==null) return Notice("Bu düzeltme daha önce tamamlandı.",nameof(Reworks));
+        if(rework==null) return Notice(T("Bu düzeltme daha önce tamamlandı."),nameof(Reworks));
         var previous=rework.Review.Inspection;
         var now=DateTime.UtcNow;
         rework.ActionTaken=work;
@@ -81,10 +88,10 @@ public sealed class OperationsController(CatalogService catalog, PlanningService
         await db.SaveChangesAsync();
         db.Inspections.Add(new Inspection { OperationRunId=previous.OperationRunId,Sequence=previous.Sequence+1,
             Area=previous.Area,InspectedAt=now,PreviousReworkId=rework.Id });
-        db.AuditEvents.Add(new AuditEvent { InspectionId=previous.Id,ActorKey="demo-operator",Action="ReworkCompleted",OccurredAt=now });
+        db.AuditEvents.Add(new AuditEvent { InspectionId=previous.Id,ActorKey=User.Identity!.Name!,Action="ReworkCompleted",OccurredAt=now });
         await db.SaveChangesAsync();
         await transaction.CommitAsync();
-        return Notice($"{previous.OperationRun.ProductionUnit.SerialNumber} tekrar kontrole gönderildi.",nameof(Reworks));
+        return Notice(T("{0} tekrar kontrole gönderildi.",previous.OperationRun.ProductionUnit.SerialNumber),nameof(Reworks));
     }
 
     public async Task<IActionResult> Products() => View(await catalog.Products());
@@ -110,21 +117,22 @@ public sealed class OperationsController(CatalogService catalog, PlanningService
         byte[]? image=null;
         if(picture!=null)
         {
-            if(picture.Length is <=0 or >5242880) ModelState.AddModelError("", "Görsel en fazla 5 MB olabilir.");
+            if(picture.Length is <=0 or >5242880) ModelState.AddModelError("",T("Görsel en fazla 5 MB olabilir."));
             else
             {
                 using var buffer=new MemoryStream();
                 await picture.CopyToAsync(buffer);
                 image=buffer.ToArray();
-                if(Mime(image)==null) ModelState.AddModelError("","PNG, JPEG veya WebP görseli seçin.");
+                if(Mime(image)==null) ModelState.AddModelError("",T("PNG, JPEG veya WebP görseli seçin."));
             }
         }
         if (ModelState.IsValid)
         {
             var error = await catalog.SaveProduct(input,image);
-            if (error == null) return Notice("Ürün kaydedildi.", nameof(Products));
-            ModelState.AddModelError("", error);
+            if (error == null) return Notice(T("Ürün kaydedildi."), nameof(Products));
+            ModelState.AddModelError("", T(error));
         }
+        TranslateErrors();
         var old=await catalog.Product(input.Id);
         input.ImageKey=old?.ImageKey;
         input.Photo=old?.Photo;
@@ -150,16 +158,17 @@ public sealed class OperationsController(CatalogService catalog, PlanningService
             input.CustomerName=source.CustomerName;
         else if(request!=null && (source==null || !await db.ProductionUnits.AnyAsync(u=>u.WorkOrderId==input.Id)))
             input.CustomerName=request.Destination;
-        else ModelState.AddModelError("","Listeden kullanılabilir bir sipariş seçin.");
+        else ModelState.AddModelError("",T("Listeden kullanılabilir bir sipariş seçin."));
         ModelState.Remove("Input.CustomerName");
         if(request!=null && (input.ReceivedOn!=request.ReceivedOn || input.ProductModelId!=request.ProductModelId))
-            ModelState.AddModelError("","Ürün ve sipariş tarihi seçilen siparişle eşleşmeli.");
+            ModelState.AddModelError("",T("Ürün ve sipariş tarihi seçilen siparişle eşleşmeli."));
         if (ModelState.IsValid)
         {
             var error = await catalog.SaveOrder(input);
-            if (error == null) return Notice(input.Code+" iş emri kaydedildi.", nameof(Orders));
-            ModelState.AddModelError("", error);
+            if (error == null) return Notice(T("{0} iş emri kaydedildi.",input.Code), nameof(Orders));
+            ModelState.AddModelError("", T(error));
         }
+        TranslateErrors();
         return View(await catalog.Form(input));
     }
 
@@ -169,7 +178,7 @@ public sealed class OperationsController(CatalogService catalog, PlanningService
         if (kind is not ("product" or "order")) return BadRequest();
         bool product = kind == "product";
         var error = await catalog.Delete(id,product);
-        return Notice(error ?? "Kayıt silindi.", product ? nameof(Products) : nameof(Orders));
+        return Notice(T(error ?? "Kayıt silindi."), product ? nameof(Products) : nameof(Orders));
     }
 
     [HttpGet]
@@ -192,9 +201,9 @@ public sealed class OperationsController(CatalogService catalog, PlanningService
     {
         if (!ModelState.IsValid || Management.Invalid(from,to)) return BadRequest(Management.DateError);
         var report = await comparison.Read(null,from,to,includeProduction:true);
-        var csv = new System.Text.StringBuilder("Veri;Gün;Üretilen set;Kabul;Bekleyen;Düzeltme;Ayrılan");
+        var csv = new System.Text.StringBuilder(T("Veri;Gün;Üretilen set;Kabul;Bekleyen;Düzeltme;Ayrılan"));
         foreach (var d in report.Days)
-            csv.AppendLine().Append($"Kurgusal;{d.Date:dd.MM.yyyy};{d.Sets};{d.Accepted};{d.Waiting};{d.Rework};{d.Hold}");
+            csv.AppendLine().Append($"{T("Kurgusal")};{d.Date:dd.MM.yyyy};{d.Sets};{d.Accepted};{d.Waiting};{d.Rework};{d.Hold}");
         return File(System.Text.Encoding.UTF8.GetBytes("\uFEFF"+csv),"text/csv; charset=utf-8","gunluk-uretim.csv");
     }
 
@@ -218,7 +227,7 @@ public sealed class OperationsController(CatalogService catalog, PlanningService
     public async Task<IActionResult> Proposal(DateOnly start,string period="week",bool arrival=false,bool alternate=false)
     {
         if(!ModelState.IsValid || start<Today || start.Year>9997 || Horizon(start,period)==0)
-            return Notice("Geçerli bir başlangıç ve süre seçin.",nameof(Planning));
+            return Notice(T("Geçerli bir başlangıç ve süre seçin."),nameof(Planning));
         var (previous,created)=await planning.Latest();
         var plan=await planning.Calculate(start,DateTime.UtcNow,Horizon(start,period),alternate);
         var stamp=PlanningService.Stamp(plan with {ByArrival=arrival},created);
@@ -231,9 +240,20 @@ public sealed class OperationsController(CatalogService catalog, PlanningService
     {
         if(!ModelState.IsValid || start<Today || start.Year>9997 || Horizon(start,period)==0 ||
             !await planning.Approve(start,Horizon(start,period),alternate,arrival,stamp,DateTime.UtcNow))
-            return Notice("Plan veya kaynaklar değişti. Güncel öneriyi inceleyin.",nameof(Planning));
-        TempData["Notice"]="Plan onaylandı. Vardiya ve makine dağılımı kaydedildi.";
+            return Notice(T("Plan veya kaynaklar değişti. Güncel öneriyi inceleyin."),nameof(Planning));
+        TempData["Notice"]=T("Plan onaylandı. Vardiya ve makine dağılımı kaydedildi.");
         return RedirectToAction(nameof(Planning),new {approved=true});
+    }
+
+    /// <summary>Model sınıflarındaki doğrulama iletileri Türkçe tanımlı. Ekrana seçilen dilde çıkar.</summary>
+    private void TranslateErrors()
+    {
+        foreach(var entry in ModelState.Values)
+        {
+            var messages=entry.Errors.Select(e=>e.ErrorMessage).ToArray();
+            entry.Errors.Clear();
+            foreach(var message in messages) entry.Errors.Add(T(message));
+        }
     }
 
     private IActionResult Notice(string text, string page)

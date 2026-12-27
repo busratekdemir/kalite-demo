@@ -1,8 +1,9 @@
 (() => {
+    const locale=document.documentElement.lang==="en"?"en-GB":"tr-TR";
     const dateOf=iso=>new Date(iso+"T12:00:00Z");
     const iso=date=>date.toISOString().slice(0,10);
-    const fmt=(date,opts)=>date.toLocaleDateString("tr-TR",{...opts,timeZone:"UTC"});
-    const label=value=>value?fmt(dateOf(value),{day:"numeric",month:"long",year:"numeric"}):"Tarih seç";
+    const fmt=(date,opts)=>date.toLocaleDateString(locale,{...opts,timeZone:"UTC"});
+    const label=value=>value?fmt(dateOf(value),{day:"numeric",month:"long",year:"numeric"}):t("Tarih seç");
     const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date());
     const icon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>';
     function build(inputs,host) {
@@ -26,8 +27,8 @@
         if(!dialog){
             dialog=document.createElement("dialog");
             dialog.className="calendar-popup";
-            dialog.innerHTML='<h2></h2><button type="button" aria-label="Kapat" class="bare close">×</button>';
-            dialog.querySelector("h2").textContent=inputs[0].parentElement.firstChild.textContent.trim()||"Tarih seç";
+            dialog.innerHTML='<h2></h2><button type="button" aria-label="'+t("Kapat")+'" class="bare close">×</button>';
+            dialog.querySelector("h2").textContent=inputs[0].parentElement.firstChild.textContent.trim()||t("Tarih seç");
             dialog.querySelector("button").onclick=()=>dialog.close();
             document.body.append(dialog);
             dialog.append(root);
@@ -46,7 +47,7 @@
         function paint() {
             const year=month.getUTCFullYear(), m=month.getUTCMonth();
             const limits=inputs[current];
-            root.innerHTML='<div class="cal-nav"><button type="button" aria-label="Önceki ay">‹</button><select aria-label="Ay"></select><select aria-label="Yıl"></select><button type="button" aria-label="Sonraki ay">›</button></div><div class="cal-days"></div>';
+            root.innerHTML='<div class="cal-nav"><button type="button" aria-label="'+t("Önceki ay")+'">‹</button><select aria-label="'+t("Ay")+'"></select><select aria-label="'+t("Yıl")+'"></select><button type="button" aria-label="'+t("Sonraki ay")+'">›</button></div><div class="cal-days"></div>';
             const nav=root.firstElementChild, days=root.lastElementChild;
             const [prev,months,years,next]=nav.children;
             for(let i=0;i<12;i++) months.add(new Option(fmt(new Date(Date.UTC(year,i,1)),{month:"long"}),i,false,i===m));
@@ -62,9 +63,10 @@
             next.onclick=()=>shift(1,3);
             months.onchange=()=>shift(0,1);
             years.onchange=()=>shift(0,2);
-            for(const day of ["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"]){
+            for(let day=0;day<7;day++){
                 const text=document.createElement("span");
-                text.textContent=day;
+                // 1 Ocak 2024 pazartesi.
+                text.textContent=fmt(new Date(Date.UTC(2024,0,1+day)),{weekday:"short"});
                 days.append(text);
             }
             const offset=(month.getUTCDay()+6)%7;

@@ -3,7 +3,7 @@
 <div class="column-scroll">
     <div class="columns @(Model.Length<=7?"compact-days":"")" style="--count:@Model.Length">
         @foreach(var bar in Model){
-            <div title="@bar.Label · @bar.Value"><i style="height:@(bar.Value*100L/peak)%"><b>@bar.Value</b></i><small>@bar.Label</small></div>
+            <div title="@D(bar.Label) · @bar.Value"><i style="height:@(bar.Value*100L/peak)%"><b>@bar.Value</b></i><small>@D(bar.Label)</small></div>
         }
     </div>
 </div>

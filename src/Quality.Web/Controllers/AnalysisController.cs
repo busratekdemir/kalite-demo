@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Quality.Application.Vision;
@@ -6,6 +7,8 @@ using Quality.Domain.QualityControl;
 using Quality.Infrastructure.Persistence;
 using System.Net;
 using System.Text.Json;
+
+using static Quality.Web.Localization.Texts;
 
 namespace Quality.Web.Controllers;
 
@@ -21,11 +24,18 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
     private IQueryable<Inspection> Rechecks => db.Inspections.Where(i =>
         i.PreviousReworkId != null && i.Review == null && !i.AnalysisJobs.Any());
 
+    [Authorize(Policy=Access.Floor)]
     public async Task<IActionResult> Upload()
     {
-        ViewBag.Options = await Available.OrderBy(i=>i.Id).Select(i=>new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(
+        ViewBag.Options = (await Available.OrderBy(i=>i.Id).Select(i=>new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(
             i.OperationRun.ProductionUnit.WorkOrder.Code+" · "+i.OperationRun.ProductionUnit.SerialNumber+" · "+i.OperationRun.ProductionUnit.WorkOrder.FabricLot.Code+" · "+i.Area,
-            i.Id.ToString())).ToListAsync();
+            i.Id.ToString())).ToListAsync()).Select(x=>new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(D(x.Text),x.Value)).ToList();
+        // Liste boşsa personel nedenini görsün: kumaşı tanıtılmamış partilerde bekleyen kontroller.
+        ViewBag.Blocked = await db.Inspections.Where(i=>i.Review==null && i.ImageKey==null && !i.AnalysisJobs.Any() &&
+                i.OperationRun.ProductionUnit.WorkOrder.FabricLot.Code!=FabricLot.PreparedCode &&
+                i.OperationRun.ProductionUnit.WorkOrder.FabricLot.ReferenceProfile==null)
+            .GroupBy(i=>i.OperationRun.ProductionUnit.WorkOrder.FabricLot.Code).OrderBy(g=>g.Key)
+            .Select(g=>g.Key+" ("+g.Count()+")").ToListAsync();
         return View();
     }
 
@@ -36,8 +46,8 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
     public async Task<IActionResult> Learn(long id, List<IFormFile> images, [FromServices] IVisionClient client, CancellationToken token)
     {
         var lot=await db.FabricLots.SingleOrDefaultAsync(l=>l.Id==id && l.Code!=FabricLot.PreparedCode,token);
-        if(lot==null) return Notice("Tanıtılacak kumaşı seçin.",nameof(Fabrics));
-        if(images.Count is <3 or >10) return Notice("3 ile 10 arasında sağlam kumaş fotoğrafı seçin.",nameof(Fabrics));
+        if(lot==null) return Notice(T("Tanıtılacak kumaşı seçin."),nameof(Fabrics));
+        if(images.Count is <3 or >10) return Notice(T("3 ile 10 arasında sağlam kumaş fotoğrafı seçin."),nameof(Fabrics));
         var photos=new List<ReferencePhoto>();
         foreach(var image in images)
         {
@@ -46,7 +56,7 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
             var bytes=stream.ToArray();
             var mime=OperationsController.Mime(bytes);
             if(mime is not ("image/png" or "image/jpeg"))
-                return Notice($"{photos.Count+1}. dosya kullanılamıyor. En fazla 5 MB boyutunda PNG veya JPEG seçin.",nameof(Fabrics));
+                return Notice(T("{0}. dosya kullanılamıyor. En fazla 5 MB boyutunda PNG veya JPEG seçin.",photos.Count+1),nameof(Fabrics));
             photos.Add(new(bytes,mime));
         }
         FabricReference learned;
@@ -54,18 +64,18 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
         catch(ReferenceRejectedException e)
         {
             return Notice(e switch {
-                { Reason:"outlier", Photo:int n }=>$"{n}. fotoğraf diğerlerinden çok farklı. Kusur, kırışıklık veya bulanıklık olabilir. Değiştirip yeniden deneyin.",
-                { Reason:"duplicate" }=>"Aynı fotoğraf birden fazla seçilmiş. Kumaşın farklı yerlerini çekin.",
-                _=>"Fotoğraflar okunamadı veya çok küçük. Başka fotoğraflarla deneyin."
+                { Reason:"outlier", Photo:int n }=>T("{0}. fotoğraf diğerlerinden çok farklı. Kusur, kırışıklık veya bulanıklık olabilir. Değiştirip yeniden deneyin.",n),
+                { Reason:"duplicate" }=>T("Aynı fotoğraf birden fazla seçilmiş. Kumaşın farklı yerlerini çekin."),
+                _=>T("Fotoğraflar okunamadı veya çok küçük. Başka fotoğraflarla deneyin.")
             },nameof(Fabrics));
         }
         catch(Exception e) when(!token.IsCancellationRequested && e is (HttpRequestException or OperationCanceledException or InvalidDataException or JsonException))
-        { return Notice("Analiz servisine ulaşılamadı. Kumaş tanıtılmadı, önceki durum korunuyor.",nameof(Fabrics)); }
+        { return Notice(T("Analiz servisine ulaşılamadı. Kumaş tanıtılmadı, önceki durum korunuyor."),nameof(Fabrics)); }
         lot.ReferenceProfile=learned.Profile;
         lot.ReferencePhotos=learned.Photos;
         lot.ReferencedAt=DateTime.UtcNow;
         await db.SaveChangesAsync(token);
-        return Notice($"{lot.Code} {learned.Photos} fotoğrafla tanıtıldı. Bu partinin görüntüleri artık yüklenebilir.",nameof(Fabrics));
+        return Notice(T("{0} {1} fotoğrafla tanıtıldı. Bu partinin görüntüleri artık yüklenebilir.",lot.Code,learned.Photos),nameof(Fabrics));
     }
 
     IActionResult Notice(string message, string action)
@@ -74,17 +84,18 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
         return RedirectToAction(action);
     }
 
+    [Authorize(Policy=Access.Floor)]
     [HttpPost,RequestSizeLimit(6_000_000)]
     public async Task<IActionResult> Send(long id, IFormFile? image)
     {
         if (image is null || image.Length is 0 or > 5242880)
-            return Notice("En fazla 5 MB boyutunda bir görüntü seçin.",nameof(Upload));
+            return Notice(T("En fazla 5 MB boyutunda bir görüntü seçin."),nameof(Upload));
         using var stream = new MemoryStream();
         await image.CopyToAsync(stream);
         var bytes = stream.ToArray();
         var mime = OperationsController.Mime(bytes);
         if (mime is not ("image/png" or "image/jpeg"))
-            return Notice("Geçerli bir PNG veya JPEG seçin.",nameof(Upload));
+            return Notice(T("Geçerli bir PNG veya JPEG seçin."),nameof(Upload));
 
         var job = new AnalysisJob { InspectionId=id, CreatedAt=DateTime.UtcNow };
         var key = job.RequestId.ToString("N") + (mime=="image/png"?".png":".jpg");
@@ -92,7 +103,7 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
         // Satırı önce kilitle. Aksi halde aynı anda gelen iki gönderim de boş kaydı görüp ayrı iş açar.
         await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Inspections" WHERE "Id"={id} FOR UPDATE""");
         var changed = await Available.Where(i=>i.Id==id).ExecuteUpdateAsync(s=>s.SetProperty(i=>i.ImageKey,key));
-        if (changed!=1) return Notice("Kontrol artık yüklemeye açık değil.",nameof(Upload));
+        if (changed!=1) return Notice(T("Kontrol artık yüklemeye açık değil."),nameof(Upload));
         Directory.CreateDirectory(Path.Combine(env.ContentRootPath,"uploads"));
         var path = Path.Combine(env.ContentRootPath,"uploads",key);
         try
@@ -107,7 +118,7 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
             System.IO.File.Delete(path);
             throw;
         }
-        return Notice("Görüntü analiz sırasına alındı.",nameof(Upload));
+        return Notice(T("Görüntü alındı ve analize gönderildi. Sonucu yönetici inceleyecek."),nameof(Upload));
     }
 
     public async Task<IActionResult> Index()
@@ -139,7 +150,7 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
             .SingleOrDefaultAsync(j=>j.Id==id);
         if (job==null || job.Inspection.Review!=null || seen!=job.Prediction?.Id ||
             (job.Status!=AnalysisStatus.Failed && job.Attempts==0 && job.Prediction==null))
-            return Notice("Kayıt değişti. Son durumu kontrol edin.",nameof(Index));
+            return Notice(T("Kayıt değişti. Son durumu kontrol edin."),nameof(Index));
         return await Decide(job.InspectionId,seen,decision,defect);
     }
 
@@ -150,7 +161,7 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
         // Aynı anda fotoğraf yüklenirse kararı analiz kartına bırak.
         await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Inspections" WHERE "Id"={id} FOR UPDATE""");
         if(!await Rechecks.AnyAsync(i=>i.Id==id))
-            return Notice("Kayıt değişti. Son durumu kontrol edin.",nameof(Index));
+            return Notice(T("Kayıt değişti. Son durumu kontrol edin."),nameof(Index));
         var result=await Decide(id,null,decision,defect);
         await transaction.CommitAsync();
         return result;
@@ -160,9 +171,9 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
     {
         if (!ModelState.IsValid || decision==null || !Enum.IsDefined(decision.Value) ||
             (decision==Decision.Accept) != (defect==null))
-            return Notice("Kabulde kusuru boş bırakın. Düzeltme veya ayırma için kusur seçin.",nameof(Index));
+            return Notice(T("Kabulde kusuru boş bırakın. Düzeltme veya ayırma için kusur seçin."),nameof(Index));
         var now=DateTime.UtcNow;
-        var review=new Review { InspectionId=inspection, PredictionId=seen, ReviewerKey="demo-manager",
+        var review=new Review { InspectionId=inspection, PredictionId=seen, ReviewerKey=User.Identity!.Name!,
             ReviewedAt=now,Decision=decision.Value };
         if (defect.HasValue)
         {
@@ -177,8 +188,8 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
             Action=decision.ToString()!,OccurredAt=now });
         try { await db.SaveChangesAsync(); }
         catch(DbUpdateException ex) when(ex.InnerException is Npgsql.PostgresException { SqlState:"23505" })
-        { return Notice("Bu kontrol daha önce onaylandı.",nameof(Index)); }
-        return Notice("Yönetici kararı kaydedildi.",nameof(Index));
+        { return Notice(T("Bu kontrol daha önce onaylandı."),nameof(Index)); }
+        return Notice(T("Yönetici kararı kaydedildi."),nameof(Index));
     }
 }
 

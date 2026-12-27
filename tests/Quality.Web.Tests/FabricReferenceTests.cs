@@ -64,6 +64,9 @@ public class FabricReferenceTests(PostgresFixture fixture)
         try
         {
             Assert.DoesNotContain(pending.Serial,await client.GetStringAsync("/Analysis/Upload"));
+            await db.Inspections.Where(i=>i.OperationRun.ProductionUnit.SerialNumber=="SET-0010").ExecuteUpdateAsync(s=>s.SetProperty(i=>i.ImageKey,"dolu"));
+            Assert.Contains("KM-043 (",await client.GetStringAsync("/Analysis/Upload"));
+            await db.Inspections.Where(i=>i.ImageKey=="dolu").ExecuteUpdateAsync(s=>s.SetProperty(i=>i.ImageKey,(string?)null));
             await Learn(lot.Id,2);
             await Learn(lot.Id,11);
             Assert.Contains("3. dosya kullanılamıyor",await Learn(lot.Id,3,[1,2,3]));
@@ -98,6 +101,7 @@ public class FabricReferenceTests(PostgresFixture fixture)
         }
         finally
         {
+            await db.Inspections.Where(i=>i.ImageKey=="dolu").ExecuteUpdateAsync(s=>s.SetProperty(i=>i.ImageKey,(string?)null));
             if(path!=null) File.Delete(path);
             await db.Predictions.Where(p=>p.AnalysisJob.InspectionId==pending.Id).ExecuteDeleteAsync();
             await db.AnalysisJobs.Where(j=>j.InspectionId==pending.Id).ExecuteDeleteAsync();

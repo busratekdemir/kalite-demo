@@ -1,10 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using Quality.Application.Production;
 using Quality.Infrastructure.Persistence;
+using Quality.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+builder.Services.AddLocalizationOptions();
+builder.Services.AddAccess();
 builder.Services.AddHostedService<Quality.Web.Controllers.AnalysisWorker>();
 builder.Services.AddDbContext<QualityDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Quality")
@@ -54,11 +57,19 @@ if (!app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Re
     app.UseHttpsRedirection();
 }
 
+app.UseRequestLocalization();
+
 app.UseRouting();
 
+app.UseRateLimiter();
+app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapStaticAssets();
+app.MapStaticAssets().AllowAnonymous();
+
+// demo.sh, veritabanı değiştikten sonra bağlantının hazır olduğunu buradan anlar.
+app.MapGet("/health/ready", async (QualityDbContext db) =>
+    await db.Database.CanConnectAsync() && await db.Shifts.AnyAsync() ? Results.Ok() : Results.StatusCode(503)).AllowAnonymous();
 
 app.MapControllerRoute(
     name: "default",

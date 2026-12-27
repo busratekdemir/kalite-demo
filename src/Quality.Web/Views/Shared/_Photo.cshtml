@@ -1,9 +1,9 @@
 @model CatalogPhoto
 @if(Model.Key.HasValue){
-    <img class="photo uploaded" src="@Url.Action("Picture","Operations",new {key=Model.Key})" loading="lazy" alt="Yüklenen ürün görseli">
+    <img class="photo uploaded" src="@Url.Action("Picture","Operations",new {key=Model.Key})" loading="lazy" alt="@T("Yüklenen ürün görseli")">
 }else if(Model.Photo is >=1 and <=16){
     var index=Model.Photo.Value-1;
-    <span class="photo" role="img" aria-label="Temsili ürün görseli" style="--col:@(index%4);--row:@(index/4)"></span>
+    <span class="photo" role="img" aria-label="@T("Temsili ürün görseli")" style="--col:@(index%4);--row:@(index/4)"></span>
 }else{
-    <span class="photo missing" title="Görsel eklenmedi">@Icon("box")</span>
+    <span class="photo missing" title="@T("Görsel eklenmedi")">@Icon("box")</span>
 }

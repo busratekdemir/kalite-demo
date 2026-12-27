@@ -1,14 +1,15 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="@Language">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>@ViewData["Title"] · Üretim ve Kalite</title>
+    <title>@ViewData["Title"] · @T("Üretim ve Kalite")</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/management.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/factory.css" asp-append-version="true" />
+    <script type="application/json" id="texts">@Html.Raw(Json())</script>
     <script src="~/js/site.js" asp-append-version="true" defer></script>
     <script src="~/js/calendar.js" asp-append-version="true" defer></script>
 </head>

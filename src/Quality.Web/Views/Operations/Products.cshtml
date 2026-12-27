@@ -1,21 +1,21 @@
 @model ProductRow[]
-@{ ViewData["Title"]="Ürünler"; ViewData["Section"]="products"; }
+@{ ViewData["Title"]=T("Ürünler"); ViewData["Section"]="products"; }
 <div class="toolbar">
-    <h1>Ürünler</h1>
-    <a class="control primary" asp-action="Product">+ Ürün ekle</a>
+    <h1>@T("Ürünler")</h1>
+    <a class="control primary" asp-action="Product">@T("+ Ürün ekle")</a>
 </div>
 <section class="panel list-panel">
     <div class="panel-head">
-        <h2>Model kataloğu</h2>
-        <input class="quick" type="search" placeholder="Kod veya ürün ara" aria-label="Kod veya ürün ara">
+        <h2>@T("Model kataloğu")</h2>
+        <input class="quick" type="search" placeholder="@T("Kod veya ürün ara")" aria-label="@T("Kod veya ürün ara")">
     </div>
-    <p class="muted">Temsili koleksiyon · @Model.Length model · Görseller demo için üretildi.</p>
+    <p class="muted">@T("Temsili koleksiyon · {0} model · Görseller demo için üretildi.",Model.Length)</p>
     @if(Model.Length>0){
         var fits=Model.GroupBy(p=>string.IsNullOrWhiteSpace(p.Fit)?"Belirtilmedi":p.Fit)
             .OrderByDescending(g=>g.Count()).ToArray();
-        <div class="fit-chart" aria-label="Tüm modellerin kalıplara göre dağılımı">
+        <div class="fit-chart" aria-label="@T("Tüm modellerin kalıplara göre dağılımı")">
             @foreach(var fit in fits){
-                <div><span>@fit.Key <b>@fit.Count()</b></span>
+                <div><span>@D(fit.Key) <b>@fit.Count()</b></span>
                     <span class="bar"><i style="width:@(100*fit.Count()/fits[0].Count())%"></i></span>
                 </div>
             }
@@ -24,16 +24,16 @@
     <div class="catalog">
     @foreach (var p in Model)
     {
-        <div class="product-tile" data-search="@p.Code @p.Name @p.Color @p.Fabric @p.Fit">
+        <div class="product-tile" data-search="@p.Code @D(p.Name) @D(p.Color) @D(p.Fabric) @D(p.Fit)">
             <partial name="_Photo" model="new CatalogPhoto(p.Photo,p.ImageKey)" />
-            <div><small>@p.Code · @p.Color</small><b>@p.Name</b><small>@p.Fit · @p.Fabric</small></div>
-            <span>@p.Minutes dk/set · @p.Uses iş emri</span>
+            <div><small>@p.Code · @D(p.Color)</small><b>@D(p.Name)</b><small>@D(p.Fit) · @D(p.Fabric)</small></div>
+            <span>@T("{0} dk/set · {1} iş emri",p.Minutes,p.Uses)</span>
             <div class="actions">
-                <a class="control compact" asp-action="Product" asp-route-id="@p.Id">Düzenle</a>
-                <button data-delete="@p.Id" data-kind="product" data-title="@p.Code · @p.Name" class="delete">Sil</button>
+                <a class="control compact" asp-action="Product" asp-route-id="@p.Id">@T("Düzenle")</a>
+                <button data-delete="@p.Id" data-kind="product" data-title="@p.Code · @D(p.Name)" class="delete">@T("Sil")</button>
             </div>
         </div>
     }
     </div>
-    <p id="nothing" hidden="@Model.Any()">Ürün bulunamadı.</p>
+    <p id="nothing" hidden="@Model.Any()">@T("Ürün bulunamadı.")</p>
 </section>

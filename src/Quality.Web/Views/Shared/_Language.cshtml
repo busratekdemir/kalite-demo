@@ -1,0 +1,5 @@
+@{ var here=Context.Request.Method=="GET" ? Context.Request.Path+Context.Request.QueryString.ToString() : null; }
+<div class="language" role="group" aria-label="@T("Dil")">
+    <a asp-controller="Account" asp-action="Language" asp-route-culture="tr" asp-route-returnUrl="@here" lang="tr" aria-label="Türkçe" aria-current="@(English?null:"true")">TR</a>
+    <a asp-controller="Account" asp-action="Language" asp-route-culture="en" asp-route-returnUrl="@here" lang="en" aria-label="English" aria-current="@(English?"true":null)">EN</a>
+</div>

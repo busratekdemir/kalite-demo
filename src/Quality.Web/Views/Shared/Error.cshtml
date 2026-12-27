@@ -1,10 +1,10 @@
 @model ErrorViewModel
 @{
-    ViewData["Title"] = "Hata";
+    ViewData["Title"] = T("Hata");
 }
-<h1>İstek tamamlanamadı</h1>
-<p>Lütfen tekrar deneyin.</p>
+<h1>@T("İstek tamamlanamadı")</h1>
+<p>@T("Lütfen tekrar deneyin.")</p>
 @if (Model.ShowRequestId)
 {
-    <p>İstek kimliği <code>@Model.RequestId</code></p>
+    <p>@T("İstek kimliği") <code>@Model.RequestId</code></p>
 }

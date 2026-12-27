@@ -2,18 +2,18 @@
     var dash = (object?)Model as DashboardViewModel;
     var current = dash?.Section ?? ViewData["Section"]?.ToString();
 }
-<a href="#main" class="skip">İçeriğe geç</a>
+<a href="#main" class="skip">@T("İçeriğe geç")</a>
 <div class="scrim" hidden></div>
-<aside id="sidebar" aria-label="Ana menü">
+<aside id="sidebar" aria-label="@T("Ana menü")">
     <a class="wordmark" href="@Url.Action("Index","Home")">HUGO BOSS</a>
-    <div class="nav-label">MENÜ</div>
+    <div class="nav-label">@T("MENÜ")</div>
     <nav>
         @foreach (var p in Pages)
         {
             <a href="@(p.Key == "overview" ? Url.Action("Index","Home") : p.Key is "machines" or "products" or "orders" or "planning" or "staff" ? Url.Action(p.Key,"Operations") : Url.Action("Index","Home",new { section=p.Key }))" aria-current="@(current == p.Key ? "page" : null)">
-                @Icon(p.Icon) @p.Label
+                @Icon(p.Icon) @T(p.Label)
             </a>
         }
     </nav>
-    <button class="about" data-open="about">@Icon("info") Demo hakkında</button>
+    <button class="about" data-open="about">@Icon("info") @T("Demo hakkında")</button>
 </aside>

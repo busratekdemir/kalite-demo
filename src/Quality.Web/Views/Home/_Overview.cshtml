@@ -2,31 +2,31 @@
 @{
     var r = Model.Report;
     var waiting = Model.Count(null);
-    var first = r.FirstReviewed == 0 ? "Karar yok" : $"{r.FirstAccepted} kabul / {r.FirstReviewed} ilk karar";
+    var first = r.FirstReviewed == 0 ? T("Karar yok") : T("{0} kabul / {1} ilk karar",r.FirstAccepted,r.FirstReviewed);
 }
-<section class="panel metrics" aria-label="Üretim özeti">
+<section class="panel metrics" aria-label="@T("Üretim özeti")">
     <a href="@Url.Action("Index", Model.Route("production"))">
-        <span>@Icon("layers") Üretilen set</span><strong>@r.Units.Length</strong><small>@r.Order.PlannedQuantity adet planlandı</small>
+        <span>@Icon("layers") @T("Üretilen set")</span><strong>@r.Units.Length</strong><small>@T("{0} adet planlandı",r.Order.PlannedQuantity)</small>
     </a>
     <a href="@Url.Action("Index", Model.Route("reports"))">
-        <span>@Icon("shield-check") İlk geçiş oranı</span><strong>@Model.Rate</strong><small>@first</small>
+        <span>@Icon("shield-check") @T("İlk geçiş oranı")</span><strong>@Model.Rate</strong><small>@first</small>
     </a>
     <a href="@Url.Action("Index", Model.Route("quality"))&amp;status=defects">
-        <span>@Icon("triangle-alert") Doğrulanan kusur</span><strong>@r.DefectCount</strong><small>@r.DefectiveSets farklı sette</small>
+        <span>@Icon("triangle-alert") @T("Doğrulanan kusur")</span><strong>@r.DefectCount</strong><small>@T("{0} farklı sette",r.DefectiveSets)</small>
     </a>
     <button data-open="pending">
-        <span>@Icon("clock") Bekleyen kontrol</span><strong>@waiting</strong><small>@(waiting == 0 ? "Bekleyen iş yok" : "İnceleme bekliyor")</small>
+        <span>@Icon("clock") @T("Bekleyen kontrol")</span><strong>@waiting</strong><small>@(waiting == 0 ? T("Bekleyen iş yok") : T("İnceleme bekliyor"))</small>
     </button>
 </section>
 @if (r.Units.Length == 0)
 {
     <section class="panel empty">
-        <h2>Seçilen dönemde üretim kaydı yok</h2>
+        <h2>@T("Seçilen dönemde üretim kaydı yok")</h2>
         @if (r.Order.ProducedQuantity > 0)
         {
-            <a class="control" href="@Url.Action("Index", new {code = r.Order.Code})">Son üretim gününe dön @Icon("arrow-right")</a>
+            <a class="control" href="@Url.Action("Index", new {code = r.Order.Code})">@T("Son üretim gününe dön") @Icon("arrow-right")</a>
         }
-        else { <a class="control" href="@Url.Action("Index",Model.Route("orders"))">İş emirlerini aç @Icon("arrow-right")</a> }
+        else { <a class="control" href="@Url.Action("Index",Model.Route("orders"))">@T("İş emirlerini aç") @Icon("arrow-right")</a> }
     </section>
 }
 else

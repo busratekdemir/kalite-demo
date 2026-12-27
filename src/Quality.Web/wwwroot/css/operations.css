@@ -107,3 +107,17 @@
 .inspection-card a {color:#245bcc}
 .inspection-card .edit-state {display:grid;gap:14px;margin-top:20px;padding:0}
 @media(max-width:800px){.inspection-card{grid-template-columns:1fr;padding:16px}}
+
+/* Dil seçimi ve oturum */
+.language { display:flex; gap:2px; font-size:.8rem; font-weight:640 }
+.language a { padding:.35rem .5rem; border-radius:6px; color:var(--muted) }
+.language a:hover { text-decoration:underline }
+.language [aria-current] { background:#e2edff; color:#164eaa }
+.topbar .language { margin-left:auto }
+.topbar .language + .profile { margin-left:0 }
+.topbar:has(.order-context) .language { margin-left:0 }
+.account { display:flex; align-items:center; justify-content:flex-end; gap:.9rem; font-size:.88rem; color:var(--muted) }
+.account form { margin:0 }
+.account .bare { font-size:.88rem; text-decoration:underline }
+.manager-actions form, .manager-actions form .control { width:100%; margin:0 }
+.empty-upload { display:grid; gap:.9rem; justify-items:start; margin-top:1.2rem }

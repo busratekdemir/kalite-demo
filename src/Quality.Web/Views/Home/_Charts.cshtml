@@ -13,19 +13,19 @@
 }
 <section class="panel flow">
     <div class="panel-head">
-        <h2>Üretim akışı</h2>
+        <h2>@T("Üretim akışı")</h2>
         <label class="control select compact">
-            <select id="mode" aria-label="Grafik türü"><option>Kümülatif</option><option>Saatlik</option></select>
+            <select id="mode" aria-label="@T("Grafik türü")"><option>@T("Kümülatif")</option><option>@T("Saatlik")</option></select>
             @Icon("chevron-down")
         </label>
     </div>
-    <div id="plot" data-start="@start" data-counts="@string.Join(",", counts)" role="group" aria-label="Saatlere göre üretim"></div>
+    <div id="plot" data-start="@start" data-counts="@string.Join(",", counts)" role="group" aria-label="@T("Saatlere göre üretim")"></div>
 </section>
 <section class="panel breakdown">
-    <div class="panel-head"><h2>Kalite dağılımı</h2></div>
+    <div class="panel-head"><h2>@T("Kalite dağılımı")</h2></div>
     <div class="distribution">
         <div class="donut">
-            <svg viewBox="0 0 200 200" role="img" aria-label="Her setin son kalite durumu">
+            <svg viewBox="0 0 200 200" role="img" aria-label="@T("Her setin son kalite durumu")">
                 @foreach (var g in groups)
                 {
                     var count = Model.Count(g.Value);
@@ -33,10 +33,10 @@
                     double share = count * 100d / total;
                     double angle = (offset + share / 2) * Math.PI / 50;
                     var gap = share == 100 ? 0 : Math.Min(0.33, share / 8);
-                    <circle cx="100" cy="100" r="79" stroke="@g.Color" stroke-width="41" fill="none"
+                    <circle cx="100" cy="100" r="79" stroke="@D(g.Color)" stroke-width="41" fill="none"
                             pathLength="100" transform="rotate(-90 100 100)" stroke-dashoffset="@Num(-offset)"
                             stroke-dasharray="@Num(share-gap) @Num(100-share+gap)">
-                        <title>@Status(g.Value) · @count set</title>
+                        <title>@Status(g.Value) · @T("{0} set",count)</title>
                     </circle>
                     if (share >= 8)
                     {
@@ -46,14 +46,14 @@
                     offset += share;
                 }
             </svg>
-            <div><strong>@total</strong>Toplam set</div>
+            <div><strong>@total</strong>@T("Toplam set")</div>
         </div>
         <div class="legend">
             @foreach (var g in groups)
             {
                 var n = Model.Count(g.Value);
                 <a href="@Url.Action("Index", Model.Route("production"))&amp;status=@(g.Value?.ToString() ?? "Pending")">
-                    <i style="background:@g.Color"></i>@Status(g.Value)<b>@n</b>
+                    <i style="background:@D(g.Color)"></i>@Status(g.Value)<b>@n</b>
                 </a>
             }
         </div>

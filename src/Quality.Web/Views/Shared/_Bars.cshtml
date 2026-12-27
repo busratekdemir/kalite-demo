@@ -2,7 +2,7 @@
 @{ var peak=Math.Max(1,Model.Select(x=>x.Value).DefaultIfEmpty().Max()); }
 <div class="ranking blue">
     @foreach(var item in Model){
-        <div><span>@item.Label</span><span class="bar"><i style="width:@(100L*item.Value/peak)%"></i></span><b>@item.Value</b></div>
+        <div><span>@D(item.Label)</span><span class="bar"><i style="width:@(100L*item.Value/peak)%"></i></span><b>@item.Value</b></div>
     }
-    @if(Model.Length==0){<p class="muted">Bu seçimde kayıt yok.</p>}
+    @if(Model.Length==0){<p class="muted">@T("Bu seçimde kayıt yok.")</p>}
 </div>

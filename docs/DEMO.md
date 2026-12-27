@@ -20,6 +20,19 @@ Beş satırın hepsinde ✓ olmalı. Her provadan sonra başa dönmek için (yak
 ./demo.sh sifirla
 ```
 
+## Giriş
+
+| Hesap | Kullanıcı adı | Parola | Gördüğü ekranlar |
+|---|---|---|---|
+| Yönetici | `yonetici` | `demo-2026` | Hepsi |
+| Personel | `personel` | `demo-2026` | Operatör istasyonu, görüntü yükleme, düzeltmeyi bitirme |
+
+Bunlar yalnız bu bilgisayardaki demo için. Başka bir yerde kullandığın parolayı yazma. Sağ üstteki **TR / EN** düğmesi dili değiştirir, seçim hatırlanır. Anlatımı yönetici hesabıyla tek seferde yapabilirsin.
+
+Yetki ayrımını göstermek için personel hesabıyla gir ve [Görüntü inceleme](http://localhost:5017/Analysis) adresini aç. İstasyona dönersin ve "Bu ekran yalnızca yönetici hesabına açık" yazar.
+
+## Sekmeler
+
 Tarayıcıda şu sekmeleri sırayla aç:
 
 1. [İş emri özeti](http://localhost:5017/?code=IE-0001&day=2026-12-24)
@@ -52,7 +65,7 @@ Fotoğraflar `~/Datasets/HugoBoss_Demo/demo` klasöründe. Dosya penceresinde ko
 - Birkaç fotoğrafla tanıtılan kumaşta kusurların çoğu kaçıyor: 5 fotoğrafla gri 76/177, sarı 38/144. Belirgin yırtıklarda daha iyi.
 - Kırışıklık, dikiş, desen ve arka plan modeli yanıltıyor. Kumaş düz ve yakından çekilmeli.
 - Model kusurun türünü söylemiyor. Türü yönetici seçiyor.
-- Gerçek fabrikada denenmedi. Giriş ve yetki sistemi yok.
+- Gerçek fabrikada denenmedi. İki demo hesabı var, kullanıcı yönetimi ve parola değiştirme yok.
 
 ## Sorulabilecekler
 
