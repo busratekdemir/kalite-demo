@@ -7,6 +7,7 @@
     <a asp-controller="Home" asp-action="Index" class="back">← Yönetici demosuna dön</a>
     <h1>Operatör istasyonu</h1>
     <a class="control primary" asp-controller="Analysis" asp-action="Upload">Kumaş görüntüsü yükle</a>
+    <a class="control" asp-action="Reworks">Düzeltmeyi bitir</a>
     <p>Demo · Bildirim, seçtiğiniz işin ve operatörün güncel durumunu değiştirir.</p>
     @if (TempData["Notice"] is string note){<div class="notice" role="status">@note</div>}
     <form class="panel edit-state" method="post" asp-action="ReportState">

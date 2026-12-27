@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Quality.Application.Vision;
 using Quality.Domain.QualityControl;
 using Quality.Infrastructure.Persistence;
+using System.Net;
 using System.Text.Json;
 
 namespace Quality.Web.Controllers;
@@ -13,6 +14,10 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
     private IQueryable<Inspection> Available => db.Inspections.Where(i =>
         i.OperationRun.ProductionUnit.WorkOrder.FabricLot.Code == "KM-042" &&
         i.ImageKey == null && i.Review == null && !i.AnalysisJobs.Any());
+
+    // Düzeltmeden dönen setler. Fotoğraf yüklenirse karar analiz kartından verilir.
+    private IQueryable<Inspection> Rechecks => db.Inspections.Where(i =>
+        i.PreviousReworkId != null && i.Review == null && !i.AnalysisJobs.Any());
 
     public async Task<IActionResult> Upload()
     {
@@ -43,6 +48,8 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
         var job = new AnalysisJob { InspectionId=id, CreatedAt=DateTime.UtcNow };
         var key = job.RequestId.ToString("N") + (mime=="image/png"?".png":".jpg");
         await using var transaction = await db.Database.BeginTransactionAsync();
+        // Satırı önce kilitle. Aksi halde aynı anda gelen iki gönderim de boş kaydı görüp ayrı iş açar.
+        await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Inspections" WHERE "Id"={id} FOR UPDATE""");
         var changed = await Available.Where(i=>i.Id==id).ExecuteUpdateAsync(s=>s.SetProperty(i=>i.ImageKey,key));
         if (changed!=1) return Notice("Kontrol artık yüklemeye açık değil.",nameof(Upload));
         Directory.CreateDirectory(Path.Combine(env.ContentRootPath,"uploads"));
@@ -65,6 +72,9 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
     public async Task<IActionResult> Index()
     {
         ViewBag.Types = await db.DefectTypes.OrderBy(t=>t.Name).ToListAsync();
+        ViewBag.Rechecks = await Rechecks.AsNoTracking().OrderBy(i=>i.InspectedAt)
+            .Include(i=>i.PreviousRework!.Review)
+            .Include(i=>i.OperationRun).ThenInclude(r=>r.ProductionUnit).ThenInclude(u=>u.WorkOrder).ToListAsync();
         return View(await db.AnalysisJobs.AsNoTracking().Include(j=>j.Prediction)
             .Include(j=>j.Inspection).ThenInclude(i=>i.Review)
             .Include(j=>j.Inspection).ThenInclude(i=>i.OperationRun).ThenInclude(r=>r.ProductionUnit).ThenInclude(u=>u.WorkOrder)
@@ -87,13 +97,31 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
         var job = await db.AnalysisJobs.Include(j=>j.Prediction).Include(j=>j.Inspection).ThenInclude(i=>i.Review)
             .SingleOrDefaultAsync(j=>j.Id==id);
         if (job==null || job.Inspection.Review!=null || seen!=job.Prediction?.Id ||
-            (job.Status!=AnalysisStatus.Failed && job.Prediction==null))
+            (job.Status!=AnalysisStatus.Failed && job.Attempts==0 && job.Prediction==null))
             return Notice("Kayıt değişti. Son durumu kontrol edin.",nameof(Index));
+        return await Decide(job.InspectionId,seen,decision,defect);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> Recheck(long id, Decision? decision, long? defect)
+    {
+        await using var transaction=await db.Database.BeginTransactionAsync();
+        // Aynı anda fotoğraf yüklenirse kararı analiz kartına bırak.
+        await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Inspections" WHERE "Id"={id} FOR UPDATE""");
+        if(!await Rechecks.AnyAsync(i=>i.Id==id))
+            return Notice("Kayıt değişti. Son durumu kontrol edin.",nameof(Index));
+        var result=await Decide(id,null,decision,defect);
+        await transaction.CommitAsync();
+        return result;
+    }
+
+    private async Task<IActionResult> Decide(long inspection, long? seen, Decision? decision, long? defect)
+    {
         if (!ModelState.IsValid || decision==null || !Enum.IsDefined(decision.Value) ||
             (decision==Decision.Accept) != (defect==null))
             return Notice("Kabulde kusuru boş bırakın. Düzeltme veya ayırma için kusur seçin.",nameof(Index));
         var now=DateTime.UtcNow;
-        var review=new Review { InspectionId=job.InspectionId, PredictionId=seen, ReviewerKey="demo-manager",
+        var review=new Review { InspectionId=inspection, PredictionId=seen, ReviewerKey="demo-manager",
             ReviewedAt=now,Decision=decision.Value };
         if (defect.HasValue)
         {
@@ -104,7 +132,7 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
             if(decision==Decision.Rework) review.Rework=new Rework { OpenedAt=now };
         }
         db.Reviews.Add(review);
-        db.AuditEvents.Add(new AuditEvent { InspectionId=job.InspectionId,ActorKey=review.ReviewerKey,
+        db.AuditEvents.Add(new AuditEvent { InspectionId=inspection,ActorKey=review.ReviewerKey,
             Action=decision.ToString()!,OccurredAt=now });
         try { await db.SaveChangesAsync(); }
         catch(DbUpdateException ex) when(ex.InnerException is Npgsql.PostgresException { SqlState:"23505" })
@@ -132,7 +160,9 @@ public sealed class AnalysisWorker(IServiceScopeFactory scopes,IWebHostEnvironme
         var db=scope.ServiceProvider.GetRequiredService<QualityDbContext>();
         await using var transaction=await db.Database.BeginTransactionAsync(token);
         var job=await db.AnalysisJobs.FromSqlRaw("""
-            SELECT * FROM "AnalysisJobs" WHERE "Status"='Pending' ORDER BY "CreatedAt" LIMIT 1 FOR UPDATE SKIP LOCKED
+            SELECT * FROM "AnalysisJobs" WHERE "Status"='Pending'
+                AND "CreatedAt"+"Attempts"*interval '20 seconds'<=now()
+            ORDER BY "Attempts","CreatedAt" LIMIT 1 FOR UPDATE SKIP LOCKED
             """).AsTracking().SingleOrDefaultAsync(token);
         if(job==null) return;
         job.Attempts++;
@@ -150,7 +180,10 @@ public sealed class AnalysisWorker(IServiceScopeFactory scopes,IWebHostEnvironme
         catch(Exception e) when(!token.IsCancellationRequested)
         {
             log.LogWarning(e,"Analiz alınamadı {Job}",job.Id);
-            job.Status=AnalysisStatus.Failed;
+            // Geçersiz görüntü veya yanıt yeniden denenmez. Kesinti ve zaman aşımı aynı istek kimliğiyle denenir.
+            var transient=e is OperationCanceledException or HttpRequestException { StatusCode: null
+                or HttpStatusCode.RequestTimeout or HttpStatusCode.TooManyRequests or >=HttpStatusCode.InternalServerError };
+            job.Status=transient && job.Attempts<AnalysisJob.MaxAttempts ? AnalysisStatus.Pending : AnalysisStatus.Failed;
         }
         await db.SaveChangesAsync(token);
         await transaction.CommitAsync(token);

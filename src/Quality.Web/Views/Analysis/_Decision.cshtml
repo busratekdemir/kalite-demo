@@ -1,0 +1,9 @@
+<label>Son karar<select required name="decision">
+    <option value="">Karar seçin</option><option value="Accept">Kabul</option>
+    <option value="Rework">Düzeltmeye gönder</option><option value="Hold">Ayır</option>
+</select></label>
+<label>Doğrulanan kusur<select name="defect">
+    <option value="">Kusur yok</option>
+    @foreach(var t in (List<DefectType>)ViewBag.Types){<option value="@t.Id">@t.Name</option>}
+</select></label>
+<button class="control primary">Kararı onayla</button>

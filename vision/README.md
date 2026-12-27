@@ -54,7 +54,7 @@ Duyarlılık 47/59 (%79,7), kesinlik 47/48 (%97,9). 59 kusurlu karede ortalama m
 
 ## Entegrasyon
 
-[.NET çalışanı](../src/Quality.Web/Controllers/AnalysisController.cs) yerel PostgreSQL kuyruğundan kilitleyerek tek iş alır. Her iki saniyede bir kuyruğa bakar. Servis çağrısı sırasında kilit tutulur. Süre aşımı 15 saniyedir. Başarısız analiz elle incelemeye düşer. Tahmin ve yönetici kararı ayrı saklanır. Doğrulanan bulgu rapora girer. Bu sürümde kullanıcı kimliği demo-manager olarak sabittir.
+[.NET çalışanı](../src/Quality.Web/Controllers/AnalysisController.cs) yerel PostgreSQL kuyruğundan kilitleyerek tek iş alır. Her iki saniyede bir kuyruğa bakar. Servis çağrısı sırasında kilit tutulur. Süre aşımı 15 saniyedir. Kesinti ve zaman aşımında aynı istek kimliğiyle en fazla üç deneme yapılır. Başarısız analiz elle incelemeye düşer. Tahmin ve yönetici kararı ayrı saklanır. Doğrulanan bulgu rapora girer. Bu sürümde kullanıcı kimliği demo-manager olarak sabittir.
 
 [Deney kaydı](experiments/README.md) · [Sözleşme](../contracts/README.md) · [Kabul senaryoları](tests/README.md)
 

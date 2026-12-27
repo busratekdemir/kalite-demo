@@ -4,6 +4,7 @@ public enum AnalysisStatus { Pending, Processing, Completed, Failed }
 
 public sealed class AnalysisJob
 {
+    public const int MaxAttempts = 3;
     public long Id { get; set; }
     public Guid RequestId { get; set; } = Guid.NewGuid();
     public long InspectionId { get; set; }

@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Quality.Application.Production;
 using Quality.Infrastructure.Persistence;
 using System.Net;
@@ -115,6 +117,39 @@ public class WorkflowPageTests(PostgresFixture fixture)
             Assert.NotNull(item);
             try {Assert.Equal(png,await client.GetByteArrayAsync("/Operations/Picture?key="+item.ImageKey));}
             finally {db.Remove(item);await db.SaveChangesAsync();}
+        }
+    }
+
+    [Fact]
+    public async Task ConcurrentUploadsCreateSingleJob()
+    {
+        await using var db=fixture.OpenContext();
+        using var client=fixture.Factory.CreateClient();
+        var token=Field(await client.GetStringAsync("/Analysis/Upload"),"__RequestVerificationToken");
+        var id=await db.Inspections.Where(i=>i.OperationRun.ProductionUnit.SerialNumber=="SET-0010").Select(i=>i.Id).SingleAsync();
+        var png=Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=");
+        async Task Send()
+        {
+            using var body=new MultipartFormDataContent();
+            body.Add(new StringContent(token),"__RequestVerificationToken");
+            body.Add(new StringContent(id.ToString()),"id");
+            body.Add(new ByteArrayContent(png),"image","demo.png");
+            using var response=await client.PostAsync("/Analysis/Send",body);
+            response.EnsureSuccessStatusCode();
+        }
+        try
+        {
+            await Task.WhenAll(Enumerable.Range(0,8).Select(_=>Send()));
+            var job=Assert.Single(await db.AnalysisJobs.Where(j=>j.InspectionId==id).ToListAsync());
+            Assert.Equal(job.RequestId.ToString("N")+".png",await db.Inspections.Where(i=>i.Id==id).Select(i=>i.ImageKey).SingleAsync());
+        }
+        finally
+        {
+            var root=fixture.Factory.Services.GetRequiredService<IWebHostEnvironment>().ContentRootPath;
+            foreach(var key in await db.AnalysisJobs.Where(j=>j.InspectionId==id).Select(j=>j.RequestId).ToListAsync())
+                File.Delete(Path.Combine(root,"uploads",key.ToString("N")+".png"));
+            await db.AnalysisJobs.Where(j=>j.InspectionId==id).ExecuteDeleteAsync();
+            await db.Inspections.Where(i=>i.Id==id).ExecuteUpdateAsync(x=>x.SetProperty(i=>i.ImageKey,(string?)null));
         }
     }
 }

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using Quality.Infrastructure.Persistence;
 
@@ -28,7 +30,12 @@ public sealed class PostgresFixture : IAsyncLifetime
         settings.Pooling = false;
         connectionString = settings.ConnectionString;
         Factory = new WebApplicationFactory<Program>().WithWebHostBuilder(web =>
-            web.UseSetting("ConnectionStrings:Quality", connectionString));
+        {
+            web.UseSetting("ConnectionStrings:Quality", connectionString);
+            // Kuyruk çalışanı kapalı. Testler çalışan bir analiz servisine istek göndermez.
+            web.ConfigureTestServices(services => services.Remove(services.Single(x =>
+                x.ImplementationType == typeof(Quality.Web.Controllers.AnalysisWorker))));
+        });
     }
 
     public QualityDbContext OpenContext() => new(

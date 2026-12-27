@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Quality.Domain.Production;
+using Quality.Domain.QualityControl;
 using Quality.Application.Production;
 using Quality.Infrastructure.Persistence;
 using Quality.Web.ViewModels;
@@ -52,6 +54,37 @@ public sealed class OperationsController(CatalogService catalog, PlanningService
         job.StateReason=WorkState.NeedsReason(state)?reason!.Trim():null;
         var error=await catalog.SetStaffState(person,state,reason);
         return Notice(error??$"{job.Code} · {state} bildirildi.",nameof(Station));
+    }
+
+    private IQueryable<Rework> OpenReworks => db.Reworks.Where(r=>r.CompletedAt==null && r.FollowUp==null);
+
+    [HttpGet]
+    public async Task<IActionResult> Reworks() => View(await OpenReworks.OrderBy(r=>r.OpenedAt).ThenBy(r=>r.Id)
+        .Select(r=>new SelectListItem(r.Review.Inspection.OperationRun.ProductionUnit.WorkOrder.Code+" · "+
+            r.Review.Inspection.OperationRun.ProductionUnit.SerialNumber+" · "+r.Review.Reason,r.Id.ToString())).ToListAsync());
+
+    [HttpPost]
+    public async Task<IActionResult> CompleteRework(long id,string? work)
+    {
+        work=work?.Trim();
+        if(!ModelState.IsValid || string.IsNullOrEmpty(work) || work.Length>200)
+            return Notice("Yapılan düzeltmeyi en fazla 200 karakterle yazın.",nameof(Reworks));
+        await using var transaction=await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlAsync($"""SELECT 1 FROM "Reworks" WHERE "Id"={id} FOR UPDATE""");
+        var rework=await OpenReworks.Include(r=>r.Review.Inspection.OperationRun.ProductionUnit).SingleOrDefaultAsync(r=>r.Id==id);
+        if(rework==null) return Notice("Bu düzeltme daha önce tamamlandı.",nameof(Reworks));
+        var previous=rework.Review.Inspection;
+        var now=DateTime.UtcNow;
+        rework.ActionTaken=work;
+        rework.CompletedAt=now;
+        // Veritabanı kuralı, düzeltmenin tekrar kontrolünden önce tamamlanmış olmasını ister.
+        await db.SaveChangesAsync();
+        db.Inspections.Add(new Inspection { OperationRunId=previous.OperationRunId,Sequence=previous.Sequence+1,
+            Area=previous.Area,InspectedAt=now,PreviousReworkId=rework.Id });
+        db.AuditEvents.Add(new AuditEvent { InspectionId=previous.Id,ActorKey="demo-operator",Action="ReworkCompleted",OccurredAt=now });
+        await db.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return Notice($"{previous.OperationRun.ProductionUnit.SerialNumber} tekrar kontrole gönderildi.",nameof(Reworks));
     }
 
     public async Task<IActionResult> Products() => View(await catalog.Products());

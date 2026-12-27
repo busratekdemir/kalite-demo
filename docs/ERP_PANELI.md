@@ -67,6 +67,12 @@ Ana sayfa [ComparisonService](../src/Quality.Infrastructure/Persistence/Comparis
 4. Arama kutusundan sevkiyat noktasını veya siparişi bul. İş emri koduna tıklayarak o emrin son üretim gününü gör. Demo hakkında içinden [Operatör istasyonunu](http://localhost:5016/Operations/Station) aç. Çalışanı, işi ve durumu seç. Molada ve Duraklatıldı için neden zorunludur. Mola etiketi sarı renkte yumuşakça yanıp söner. Hareketi azaltma tercihi açıksa sabit kalır.
 5. Silme onay ister. Bir iş emrine bağlı ürün ve üretim geçmişi olan iş emri silinemez. Üretim başladıktan sonra kod, model, hat ve parti sabit kalır. Hedef gerçekleşen miktarın altına inemez.
 
+### Düzeltme ve tekrar kontrol
+
+1. Operatör istasyonunda **Düzeltmeyi bitir** ekranını aç, seti seç ve yapılan işlemi yaz.
+2. Aynı operasyona yeni bir kontrol açılır. İlk kontrolün kararı değişmez, ilk kabul oranı aynı kalır.
+3. Yönetici **Görüntü inceleme** sayfasındaki Tekrar kontrol bölümünde kararını verir. Gri dokumada istenirse önce fotoğraf yüklenir.
+
 ## 5. Aynı makinede iki operatör
 
 [Personel](http://localhost:5016/Operations/Staff) sayfasında MK-01 için 22–26 Aralık 2026 tarihlerini seç. Başlangıçta tüm çalışanlar görünür. Çalışan ve makine filtrelerini birlikte kullanabilirsin. Satırı genişletince gün, vardiya saatleri, hat, makine, işlem, ürün, iş emri, adet ve varsa ilk kabul açılır. [Sorgu](../src/Quality.Infrastructure/Persistence/ComparisonService.cs) o aralıkta başlayan atamaları tüm iş emirlerinden toplar.
