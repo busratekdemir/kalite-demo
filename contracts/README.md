@@ -6,6 +6,8 @@
 |---|---|
 | GET /health/ready | 200 hazır, 503 henüz hazır değil |
 | POST /v1/inspections/analyze | multipart/form-data ile yalnızca `request_id`, `model_profile` ve `image` |
+| POST /v1/profiles | multipart/form-data ile `profile_id` (UUID) ve 3–10 adet `images`. Yanıt `profile`, `photos`, `threshold`. 422 yanıtında `detail.reason` alanı `duplicate` veya `outlier` olabilir. `outlier` için `detail.photo` sıra numarasıdır. |
+| Profil | `fabric` hazır gri dokuma modeli. `ref-` ile başlayan ad, tanıtılan kumaşın referansı. Bilinmeyen profil 422 döner. |
 | İstek | Boş olmayan UUID, profil adı ve JPEG veya PNG. İlk öneri gri dokuma için `fabric`. Dosya adı istemcide sabitlenir. |
 | Başarılı yanıt | 200 JSON. Aynı `request_id`, boş olmayan `model_version`, sonlu `score` ve `threshold`, dizi olarak `regions` ve negatif olmayan tam sayı `inference_ms` zorunlu. |
 | Bölge | Özgün karede sol üstten başlayan `x`, `y` ve pozitif `width`, `height`. Yatay değerler genişliğe, düşey değerler yüksekliğe bölünür. Sağ ve alt sınır 1'i geçemez. Konum yoksa boş dizi. |

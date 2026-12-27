@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Quality.Application.Vision;
 using Quality.Infrastructure.Vision;
 
 namespace Quality.Web.Tests;
@@ -49,6 +50,29 @@ public class VisionClientTests
             regions=new[]{new {x,y=0.2,width=0.4,height=0.1}},inference_ms=16
         })});
         await Assert.ThrowsAsync<InvalidDataException>(()=>new VisionClient(http).AnalyzeAsync(id,new byte[]{1},"image/png","fabric"));
+    }
+
+    [Fact]
+    public async Task LearnSendsPhotosAndExplainsRejection()
+    {
+        var id=Guid.NewGuid();
+        ReferencePhoto[] photos=[new(new byte[]{1},"image/png"),new(new byte[]{2},"image/jpeg"),new(new byte[]{3},"image/png")];
+        using var http=Http(request=>
+        {
+            Assert.Equal("/v1/profiles",request.RequestUri!.AbsolutePath);
+            var parts=Assert.IsType<MultipartFormDataContent>(request.Content);
+            Assert.Equal(["profile_id","images","images","images"],parts.Select(p=>p.Headers.ContentDisposition!.Name!.Trim('"')));
+            return new(HttpStatusCode.OK) {Content=JsonContent.Create(new {profile="ref-"+id.ToString("N"),photos=3,threshold=2.5})};
+        });
+        Assert.Equal(2.5,(await new VisionClient(http).LearnAsync(id,photos)).Threshold);
+
+        using var odd=Http(_=>new(HttpStatusCode.UnprocessableEntity) {Content=JsonContent.Create(new {detail=new {reason="outlier",photo=2}})});
+        var error=await Assert.ThrowsAsync<ReferenceRejectedException>(()=>new VisionClient(odd).LearnAsync(id,photos));
+        Assert.Equal(("outlier",2),(error.Reason,error.Photo!.Value));
+        using var plain=Http(_=>new(HttpStatusCode.UnprocessableEntity) {Content=JsonContent.Create(new {detail="Unprocessable Content"})});
+        Assert.Null((await Assert.ThrowsAsync<ReferenceRejectedException>(()=>new VisionClient(plain).LearnAsync(id,photos))).Reason);
+        using var other=Http(_=>new(HttpStatusCode.OK) {Content=JsonContent.Create(new {profile="ref-baska",photos=3,threshold=2.5})});
+        await Assert.ThrowsAsync<InvalidDataException>(()=>new VisionClient(other).LearnAsync(id,photos));
     }
 
     [Fact]

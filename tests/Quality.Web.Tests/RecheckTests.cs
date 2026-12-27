@@ -72,10 +72,13 @@ public class RecheckTests(PostgresFixture fixture)
     private sealed class FailingClient(Exception error,int failures) : IVisionClient
     {
         public List<Guid> Calls { get; }=[];
+        public HashSet<string> Profiles { get; }=[];
+        public Task<FabricReference> LearnAsync(Guid id,IReadOnlyList<ReferencePhoto> photos,CancellationToken token=default)=>throw new NotSupportedException();
         public Task<bool> ReadyAsync(CancellationToken token=default)=>Task.FromResult(true);
         public Task<VisionResult> AnalyzeAsync(Guid id,ReadOnlyMemory<byte> image,string type,string profile,CancellationToken token=default)
         {
             Calls.Add(id);
+            Profiles.Add(profile);
             return Calls.Count<=failures ? Task.FromException<VisionResult>(error)
                 : Task.FromResult(new VisionResult(id,"test",1,2,[],1));
         }
@@ -119,6 +122,7 @@ public class RecheckTests(PostgresFixture fixture)
             }
             Assert.Equal((expected,calls),(job.Status,job.Attempts));
             Assert.Equal(calls,vision.Calls.Count);
+            Assert.Equal(["fabric"],vision.Profiles);
             Assert.All(vision.Calls,id=>Assert.Equal(job.RequestId,id));
             Assert.Equal(expected==AnalysisStatus.Completed?1:0,await db.Predictions.CountAsync(p=>p.AnalysisJobId==job.Id));
         }

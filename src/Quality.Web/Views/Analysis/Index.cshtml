@@ -12,7 +12,10 @@
 }
 <div class="manager-head">
     <h1>Görüntü inceleme</h1>
-    <a class="control" asp-controller="Home" asp-route-section="quality" asp-action="Index">Kalite Kontrol</a>
+    <div class="actions">
+        <a class="control" asp-action="Fabrics">Kumaşı tanıt</a>
+        <a class="control" asp-controller="Home" asp-route-section="quality" asp-action="Index">Kalite Kontrol</a>
+    </div>
 </div>
 @if(rechecks.Count>0){
     <section class="panel">
@@ -29,7 +32,7 @@
         }
     </section>
 }
-<p>KM-042 · Tüm dönemler · Son 50 yükleme, bekleyenler önce</p>
+<p>Tüm dönemler · Son 50 yükleme, bekleyenler önce</p>
 @if(Model.Count==0){<p class="panel">Henüz görüntü yüklenmedi.</p>}
 @if(rechecks.Count==0 && Model.Any(j=>waiting(j)) && !Model.Any(j=>j.Inspection.Review==null && !waiting(j))){
     <script>setTimeout(()=>location.reload(),3000)</script>
@@ -48,7 +51,7 @@
             }
         </div>
         <div>
-            <p>@unit.WorkOrder.Code · @j.Inspection.Area</p>
+            <p>@unit.WorkOrder.Code · @unit.WorkOrder.FabricLot.Code · @j.Inspection.Area</p>
             <h2>@unit.SerialNumber</h2>
             @if(p!=null){
                 <h3>@(p.Score>=p.Threshold?"Şüpheli bölge uyarısı":"Uyarı yok")</h3>

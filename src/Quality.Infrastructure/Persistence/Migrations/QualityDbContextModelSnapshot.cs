@@ -115,12 +115,24 @@ namespace Quality.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("ReferencePhotos")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ReferenceProfile")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ReferencedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Code")
                         .IsUnique();
 
-                    b.ToTable("FabricLots");
+                    b.ToTable("FabricLots", t =>
+                        {
+                            t.HasCheckConstraint("CK_FabricLot_Reference", "num_nulls(\"ReferenceProfile\", \"ReferencePhotos\", \"ReferencedAt\") IN (0, 3)");
+                        });
                 });
 
             modelBuilder.Entity("Quality.Domain.Production.Machine", b =>

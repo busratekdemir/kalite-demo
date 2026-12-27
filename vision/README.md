@@ -2,6 +2,8 @@
 
 **Etkin servis grey-r18-v3-loc2** · [Açık ve koyu delik karşılaştırması](experiments/holes-loc2.md) · P3 fotoğraflarında 28/97 konum eşleşti. Düşük dokulu açıklıklar skoru yükseltebilir. Model skoru olasılık olarak yorumlanmaz.
 
+**Kumaşa özel referans** · [Ölçüm](experiments/fabric-reference.md) · KM-042 dışındaki partiler ERP'deki Kumaşı tanıt ekranından 3–10 sağlam fotoğrafla tanıtılır. Referanslar weights/profiles altında, depo dışında durur. Klasör silinirse kumaş yeniden tanıtılmalıdır.
+
 **Önceki sürüm grey-r18-v3-loc1** — [Konum denetimi](localization.py) maske alanı %90 veya üzerine çıktığında çevresine göre belirgin koyu, kenara bağlı olmayan izleri arar. Aday yoksa bölgeler boş kalır ve görüntü skoru korunur. SET-0010 örneğinde geliştirildi. Önceki v2 ve v3 için en düşük hücre skoru 1,7599 iken piksel eşiği 1,6697 idi. Her iki sürüm de tam kare döndürdü. Ek denetim ikisinde de 512 karede (250,197,26,72) üretti. 80 gri test karesinde v3 ile bulgu sayıları ve IoU aynı kaldı. Gerçek delik çeşitlerinde bağımsız ölçüm bekliyor.
 
 27 Aralık 2026 · 8000 portunda v3 canlı istekle doğrulandı. Ağırlıklar başlangıçta belleğe alınır. Sürüm değiştiğinde servisi yeniden başlat ve analiz yanıtındaki model_version değerine bak. Önceki tahmine bağlı yönetici kararı korunur.

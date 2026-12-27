@@ -67,6 +67,10 @@ Ana sayfa [ComparisonService](../src/Quality.Infrastructure/Persistence/Comparis
 4. Arama kutusundan sevkiyat noktasını veya siparişi bul. İş emri koduna tıklayarak o emrin son üretim gününü gör. Demo hakkında içinden [Operatör istasyonunu](http://localhost:5016/Operations/Station) aç. Çalışanı, işi ve durumu seç. Molada ve Duraklatıldı için neden zorunludur. Mola etiketi sarı renkte yumuşakça yanıp söner. Hareketi azaltma tercihi açıksa sabit kalır.
 5. Silme onay ister. Bir iş emrine bağlı ürün ve üretim geçmişi olan iş emri silinemez. Üretim başladıktan sonra kod, model, hat ve parti sabit kalır. Hedef gerçekleşen miktarın altına inemez.
 
+### Kumaşı tanıt
+
+Yönetici **Görüntü inceleme → Kumaşı tanıt** ekranında partiyi seçer ve 3–10 sağlam fotoğraf yükler. Parti bundan sonra personelin yükleme listesine girer. Yeniden tanıtma eski kararları ve tahminleri değiştirmez. KM-042 hazır modelini kullanır, bu ekrandan değiştirilemez.
+
 ### Düzeltme ve tekrar kontrol
 
 1. Operatör istasyonunda **Düzeltmeyi bitir** ekranını aç, seti seç ve yapılan işlemi yaz.

@@ -45,6 +45,9 @@ public sealed class QualityDbContext(DbContextOptions<QualityDbContext> options)
         model.Entity<ProductModel>().ToTable(t => t.HasCheckConstraint("CK_Product_Duration", "\"MinutesPerSet\" BETWEEN 1 AND 420"));
         model.Entity<PlanSnapshot>().Property(p => p.Schedule).HasColumnType("jsonb");
         model.Entity<FabricLot>().HasIndex(x => x.Code).IsUnique();
+        model.Entity<FabricLot>().ToTable(t => t.HasCheckConstraint("CK_FabricLot_Reference", """
+            num_nulls("ReferenceProfile", "ReferencePhotos", "ReferencedAt") IN (0, 3)
+            """));
         model.Entity<ProductionLine>().HasIndex(x => x.Code).IsUnique();
         model.Entity<Machine>().HasIndex(x => x.Code).IsUnique();
         model.Entity<Employee>().HasIndex(x => x.Code).IsUnique();

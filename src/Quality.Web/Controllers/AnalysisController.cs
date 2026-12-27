@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Quality.Application.Vision;
+using Quality.Domain.Production;
 using Quality.Domain.QualityControl;
 using Quality.Infrastructure.Persistence;
 using System.Net;
@@ -12,7 +13,8 @@ namespace Quality.Web.Controllers;
 public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment env) : Controller
 {
     private IQueryable<Inspection> Available => db.Inspections.Where(i =>
-        i.OperationRun.ProductionUnit.WorkOrder.FabricLot.Code == "KM-042" &&
+        (i.OperationRun.ProductionUnit.WorkOrder.FabricLot.Code == FabricLot.PreparedCode ||
+            i.OperationRun.ProductionUnit.WorkOrder.FabricLot.ReferenceProfile != null) &&
         i.ImageKey == null && i.Review == null && !i.AnalysisJobs.Any());
 
     // Düzeltmeden dönen setler. Fotoğraf yüklenirse karar analiz kartından verilir.
@@ -22,9 +24,48 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
     public async Task<IActionResult> Upload()
     {
         ViewBag.Options = await Available.OrderBy(i=>i.Id).Select(i=>new Microsoft.AspNetCore.Mvc.Rendering.SelectListItem(
-            i.OperationRun.ProductionUnit.WorkOrder.Code+" · "+i.OperationRun.ProductionUnit.SerialNumber+" · "+i.Area,
+            i.OperationRun.ProductionUnit.WorkOrder.Code+" · "+i.OperationRun.ProductionUnit.SerialNumber+" · "+i.OperationRun.ProductionUnit.WorkOrder.FabricLot.Code+" · "+i.Area,
             i.Id.ToString())).ToListAsync();
         return View();
+    }
+
+    public async Task<IActionResult> Fabrics() =>
+        View(await db.FabricLots.AsNoTracking().OrderBy(l=>l.Code).ToListAsync());
+
+    [HttpPost,RequestSizeLimit(56_000_000)]
+    public async Task<IActionResult> Learn(long id, List<IFormFile> images, [FromServices] IVisionClient client, CancellationToken token)
+    {
+        var lot=await db.FabricLots.SingleOrDefaultAsync(l=>l.Id==id && l.Code!=FabricLot.PreparedCode,token);
+        if(lot==null) return Notice("Tanıtılacak kumaşı seçin.",nameof(Fabrics));
+        if(images.Count is <3 or >10) return Notice("3 ile 10 arasında sağlam kumaş fotoğrafı seçin.",nameof(Fabrics));
+        var photos=new List<ReferencePhoto>();
+        foreach(var image in images)
+        {
+            using var stream=new MemoryStream();
+            if(image.Length<=5242880) await image.CopyToAsync(stream,token);
+            var bytes=stream.ToArray();
+            var mime=OperationsController.Mime(bytes);
+            if(mime is not ("image/png" or "image/jpeg"))
+                return Notice($"{photos.Count+1}. dosya kullanılamıyor. En fazla 5 MB boyutunda PNG veya JPEG seçin.",nameof(Fabrics));
+            photos.Add(new(bytes,mime));
+        }
+        FabricReference learned;
+        try { learned=await client.LearnAsync(Guid.NewGuid(),photos,token); }
+        catch(ReferenceRejectedException e)
+        {
+            return Notice(e switch {
+                { Reason:"outlier", Photo:int n }=>$"{n}. fotoğraf diğerlerinden çok farklı. Kusur, kırışıklık veya bulanıklık olabilir. Değiştirip yeniden deneyin.",
+                { Reason:"duplicate" }=>"Aynı fotoğraf birden fazla seçilmiş. Kumaşın farklı yerlerini çekin.",
+                _=>"Fotoğraflar okunamadı veya çok küçük. Başka fotoğraflarla deneyin."
+            },nameof(Fabrics));
+        }
+        catch(Exception e) when(!token.IsCancellationRequested && e is (HttpRequestException or OperationCanceledException or InvalidDataException or JsonException))
+        { return Notice("Analiz servisine ulaşılamadı. Kumaş tanıtılmadı, önceki durum korunuyor.",nameof(Fabrics)); }
+        lot.ReferenceProfile=learned.Profile;
+        lot.ReferencePhotos=learned.Photos;
+        lot.ReferencedAt=DateTime.UtcNow;
+        await db.SaveChangesAsync(token);
+        return Notice($"{lot.Code} {learned.Photos} fotoğrafla tanıtıldı. Bu partinin görüntüleri artık yüklenebilir.",nameof(Fabrics));
     }
 
     IActionResult Notice(string message, string action)
@@ -77,7 +118,7 @@ public sealed class AnalysisController(QualityDbContext db, IWebHostEnvironment 
             .Include(i=>i.OperationRun).ThenInclude(r=>r.ProductionUnit).ThenInclude(u=>u.WorkOrder).ToListAsync();
         return View(await db.AnalysisJobs.AsNoTracking().Include(j=>j.Prediction)
             .Include(j=>j.Inspection).ThenInclude(i=>i.Review)
-            .Include(j=>j.Inspection).ThenInclude(i=>i.OperationRun).ThenInclude(r=>r.ProductionUnit).ThenInclude(u=>u.WorkOrder)
+            .Include(j=>j.Inspection).ThenInclude(i=>i.OperationRun).ThenInclude(r=>r.ProductionUnit).ThenInclude(u=>u.WorkOrder).ThenInclude(w=>w.FabricLot)
             .OrderBy(j=>j.Inspection.Review!=null).ThenByDescending(j=>j.Id).Take(50).ToListAsync());
     }
 
@@ -168,11 +209,13 @@ public sealed class AnalysisWorker(IServiceScopeFactory scopes,IWebHostEnvironme
         job.Attempts++;
         try
         {
-            var key=await db.Inspections.Where(i=>i.Id==job.InspectionId).Select(i=>i.ImageKey).SingleAsync(token);
+            var source=await db.Inspections.Where(i=>i.Id==job.InspectionId).Select(i=>new {
+                i.ImageKey,i.OperationRun.ProductionUnit.WorkOrder.FabricLot.ReferenceProfile}).SingleAsync(token);
+            var key=source.ImageKey;
             if(key==null || Path.GetFileName(key)!=key) throw new InvalidDataException();
             var bytes=await File.ReadAllBytesAsync(Path.Combine(env.ContentRootPath,"uploads",key),token);
             var client=scope.ServiceProvider.GetRequiredService<IVisionClient>();
-            var result=await client.AnalyzeAsync(job.RequestId,bytes,key.EndsWith(".jpg")?"image/jpeg":"image/png","fabric",token);
+            var result=await client.AnalyzeAsync(job.RequestId,bytes,key.EndsWith(".jpg")?"image/jpeg":"image/png",source.ReferenceProfile??"fabric",token);
             job.Prediction=new Prediction { ModelVersion=result.ModelVersion,Score=result.Score,Threshold=result.Threshold,
                 RegionsJson=JsonSerializer.Serialize(result.Regions),InferenceMs=result.InferenceMs };
             job.Status=AnalysisStatus.Completed;

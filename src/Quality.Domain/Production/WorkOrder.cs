@@ -31,6 +31,12 @@ public sealed class FabricLot
     public long Id { get; set; }
     public required string Code { get; set; }
     public required string Description { get; set; }
+
+    // Hazır modeli olan tek parti. Diğerleri sağlam fotoğraflarla tanıtılır.
+    public const string PreparedCode = "KM-042";
+    public string? ReferenceProfile { get; set; }
+    public int? ReferencePhotos { get; set; }
+    public DateTime? ReferencedAt { get; set; }
 }
 
 public sealed class WorkOrder

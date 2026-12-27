@@ -85,6 +85,8 @@ dotnet run --project src/Quality.Web --launch-profile http -- --seed-demo
 
 [SupplyAndPhotos](../src/Quality.Infrastructure/Persistence/Migrations/20261227115351_SupplyAndPhotos.cs) sipariş numarası benzersiz olan SupplyRequests tablosunu, ürünlerde ImageKey ve ImageData alanlarını ekler. Yeni siparişler ürün kimliğine bağlıdır. Bağlantı iş emrine benzersiz sipariş numarasıyla kurulur. Önceki CustomerName sütunu korunup arayüzde sevkiyat noktası olarak kullanılır. Ürün fotoğrafları bytea türünde saklanır. Tek fotoğraf en fazla 5 MB olabilir.
 
+[FabricReference](../src/Quality.Infrastructure/Persistence/Migrations/20261227181949_FabricReference.cs) FabricLots tablosuna referans adını, fotoğraf sayısını ve tanıtma zamanını ekler. Üçü birlikte dolu veya birlikte boştur. Var olan kayıtlar değişmez.
+
 [Yıllık veri](../src/Quality.Infrastructure/Persistence/DemoData.Year.cs) 2026'da 50 hafta boyunca pazartesi sabahı ve çarşamba akşamı için 24–36 setlik kurgusal örnekler ekler. Çakışan atama, seri veya emir varsa ilgili gün atlanır. 22–26 Aralık'taki 534 setlik yoğun senaryo korunur. Çakışmasız yüklemede 108 emir, 100 yeni atama ile toplam 145 atama, 3.534 set, 3.787 kontrol ve 304 bulgu vardır. Sekiz yeni sipariş iş emrine dönüştürülmeyi bekler. [HTTP testleri](../tests/Quality.Web.Tests/WorkflowPageTests.cs) onay, bildirim ve dosya yükleme işlemlerini geçici test şemasında sınar.
 
 Yeni bir şema değişikliği gerektiğinde önce sınıf ve kurallar güncellenir. Sonra örneğin `dotnet ef migrations add AddMachineMaintenance --project src/Quality.Infrastructure --startup-project src/Quality.Web` ile yeni migration oluşturulur. Bu örnek komutu şimdilik çalıştırma. Üretilen SQL incelendikten sonra `database update` uygulanır.

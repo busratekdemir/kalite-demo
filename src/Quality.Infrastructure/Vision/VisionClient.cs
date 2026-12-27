@@ -22,23 +22,51 @@ public sealed class VisionClient(HttpClient http) : IVisionClient
         return response.StatusCode == HttpStatusCode.OK;
     }
 
-    public async Task<VisionResult> AnalyzeAsync(Guid requestId, ReadOnlyMemory<byte> image,
-        string mediaType, string profile, CancellationToken token = default)
+    private static void Add(MultipartFormDataContent data, string name, ReadOnlyMemory<byte> image, string mediaType)
     {
-        if (requestId == Guid.Empty || image.IsEmpty || string.IsNullOrWhiteSpace(profile))
-            throw new ArgumentException("İstek kimliği, görüntü ve profil gerekli.");
         var filename = mediaType switch
         {
             "image/jpeg" => "image.jpg",
             "image/png" => "image.png",
             _ => throw new ArgumentException("JPEG veya PNG gerekli.", nameof(mediaType))
         };
+        var part = new ReadOnlyMemoryContent(image);
+        part.Headers.ContentType = new(mediaType);
+        data.Add(part, name, filename);
+    }
+
+    public async Task<FabricReference> LearnAsync(Guid id, IReadOnlyList<ReferencePhoto> photos, CancellationToken token = default)
+    {
+        using var data = new MultipartFormDataContent();
+        data.Add(new StringContent(id.ToString("D")), "profile_id");
+        foreach (var photo in photos) Add(data, "images", photo.Data, photo.MediaType);
+        using var response = await http.PostAsync("v1/profiles", data, token);
+        if (response.StatusCode == HttpStatusCode.UnprocessableEntity)
+        {
+            var body = await response.Content.ReadFromJsonAsync<JsonElement>(token);
+            var detail = body.ValueKind == JsonValueKind.Object && body.TryGetProperty("detail", out var d) ? d : default;
+            var known = detail.ValueKind == JsonValueKind.Object;
+            throw new ReferenceRejectedException(
+                known && detail.TryGetProperty("reason", out var r) ? r.GetString() : null,
+                known && detail.TryGetProperty("photo", out var p) ? p.GetInt32() : null);
+        }
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<FabricReference>(Json, token);
+        if (result == null || result.Profile != "ref-" + id.ToString("N") || result.Photos != photos.Count
+            || !double.IsFinite(result.Threshold) || result.Threshold <= 0)
+            throw new InvalidDataException("Kumaş referansı yanıtı beklenen kurallara uymuyor.");
+        return result;
+    }
+
+    public async Task<VisionResult> AnalyzeAsync(Guid requestId, ReadOnlyMemory<byte> image,
+        string mediaType, string profile, CancellationToken token = default)
+    {
+        if (requestId == Guid.Empty || image.IsEmpty || string.IsNullOrWhiteSpace(profile))
+            throw new ArgumentException("İstek kimliği, görüntü ve profil gerekli.");
         using var data = new MultipartFormDataContent();
         data.Add(new StringContent(requestId.ToString("D")), "request_id");
         data.Add(new StringContent(profile), "model_profile");
-        var part = new ReadOnlyMemoryContent(image);
-        part.Headers.ContentType = new(mediaType);
-        data.Add(part, "image", filename);
+        Add(data, "image", image, mediaType);
         using var response = await http.PostAsync("v1/inspections/analyze", data, token);
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<VisionResult>(Json,token);

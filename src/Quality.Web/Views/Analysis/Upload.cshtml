@@ -5,7 +5,7 @@
 <main class="ops station">
     <a class="back" asp-controller="Operations" asp-action="Station">← Operatör istasyonu</a>
     <h1>Kumaş görüntüsü yükle</h1>
-    <p>Personel · KM-042 gri dokuma</p>
+    <p>Personel · Yalnızca modele tanıtılan kumaşlar listelenir.</p>
     @if(TempData["Notice"] is string note){<div class="notice" role="status">@note</div>}
     @if(ViewBag.Options.Count>0){
         <form class="panel edit-state" method="post" asp-action="Send" enctype="multipart/form-data">
@@ -14,5 +14,5 @@
             <small>JPEG veya PNG · En fazla 5 MB</small>
             <button class="control primary">Analize gönder</button>
         </form>
-    }else{<p>Gri dokuma için görüntü bekleyen kontrol yok.</p>}
+    }else{<p>Tanıtılan kumaşlarda görüntü bekleyen kontrol yok.</p>}
 </main>
