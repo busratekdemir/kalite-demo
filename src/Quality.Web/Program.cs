@@ -7,7 +7,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 builder.Services.AddLocalizationOptions();
-builder.Services.AddAccess();
+builder.Services.AddAccess(builder.Environment);
 builder.Services.AddHostedService<Quality.Web.Controllers.AnalysisWorker>();
 builder.Services.AddDbContext<QualityDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("Quality")
@@ -57,6 +57,7 @@ if (!app.Environment.IsDevelopment() || builder.Configuration.GetValue<bool>("Re
     app.UseHttpsRedirection();
 }
 
+app.UseSecurityHeaders();
 app.UseRequestLocalization();
 
 app.UseRouting();

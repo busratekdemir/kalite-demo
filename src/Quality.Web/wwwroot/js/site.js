@@ -132,6 +132,9 @@ function setupPlot(plot) {
     new ResizeObserver(draw).observe(plot);
 }
 if (byId("sidebar")) setupNavigation();
+// Analiz sürerken sayfa kendini yeniler. İçerik kuralı satır içi betiğe izin vermez.
+const waiting = document.querySelector("[data-reload]");
+if (waiting) setTimeout(() => location.reload(), Number(waiting.dataset.reload));
 if (byId("plot")) setupPlot(byId("plot"));
 
 for (const button of all("[data-delete]")) button.onclick = () => {

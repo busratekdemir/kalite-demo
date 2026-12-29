@@ -88,6 +88,35 @@ public class ManagerWorkflowTests(PostgresFixture fixture)
         }
     }
 
+    [Theory]
+    [InlineData(2,"[]",true)]
+    [InlineData(2,"[{\"X\":0.1,\"Y\":0.2,\"Width\":0.3,\"Height\":0.4}]",false)]
+    [InlineData(0.5,"[]",false)]
+    public async Task AlertWithoutLocationIsExplained(double score,string regions,bool explained)
+    {
+        await using var db = fixture.OpenContext();
+        var inspection=await db.Inspections.SingleAsync(i=>i.Sequence==1 && i.OperationRun.ProductionUnit.SerialNumber=="SET-0009");
+        var job=new Quality.Domain.QualityControl.AnalysisJob {InspectionId=inspection.Id,CreatedAt=DateTime.UtcNow,
+            Status=Quality.Domain.QualityControl.AnalysisStatus.Completed,
+            Prediction=new() {ModelVersion="test",Score=score,Threshold=1,RegionsJson=regions}};
+        db.AnalysisJobs.Add(job);
+        await db.SaveChangesAsync();
+        try
+        {
+            var html=System.Net.WebUtility.HtmlDecode(await fixture.Factory.CreateClient().GetStringAsync("/Analysis"));
+            var card=html.Split("<article").Single(x=>x.Contains($"/Analysis/Photo/{job.Id}\""));
+            Assert.Equal(explained,card.Contains("Uyarı var, ancak yeri belirlenemedi."));
+            Assert.Equal(regions!="[]",card.Contains("border:2px solid"));
+        }
+        finally
+        {
+            db.Remove(job.Prediction!);
+            await db.SaveChangesAsync();
+            db.AnalysisJobs.Remove(job);
+            await db.SaveChangesAsync();
+        }
+    }
+
     [Fact]
     public async Task AnnualReportCountsEachSetOnceAndQualityKeepsRechecks()
     {

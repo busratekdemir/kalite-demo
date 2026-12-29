@@ -461,6 +461,7 @@
   "İşler değişti. Yeni öneri oluşturun.": "The work has changed. Create a new proposal.",
   "İşler kendi başlangıçlarından önce planlanmaz. Duraklatılmış işler ve personel yeniden başlatılana kadar bekler. Geçici molanın gelecek vardiyadan önce biteceği varsayılır. Kapasite brüttür. İzin, tatil ve duruş süreleri düşülmez.": "Work is not planned before its own start date. Paused orders and staff wait until they are restarted. Short breaks are assumed to end before the next shift. Capacity is gross. Leave, holidays and stoppages are not deducted.",
   "İşleri planla": "Plan work",
+  "Uyarı var, ancak yeri belirlenemedi. Görüntünün tamamını elle inceleyin.": "There is an alert, but its location could not be determined. Please inspect the whole image manually.",
   "Şüpheli bölge uyarısı": "Suspicious area alert",
   "← Operatör istasyonu": "← Operator station",
   "← Planlanmamış işler": "← Unplanned work",

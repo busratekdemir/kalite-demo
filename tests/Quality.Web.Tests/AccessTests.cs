@@ -31,6 +31,27 @@ public class AccessTests(PostgresFixture fixture)
     }
 
     [Fact]
+    public async Task PagesCarrySecurityHeaders()
+    {
+        using var client=Client();
+        using var response=await client.GetAsync("/Account/Login");
+        var policy=response.Headers.GetValues("Content-Security-Policy").Single();
+        Assert.Contains("default-src 'self'",policy);
+        Assert.Contains("frame-ancestors 'none'",policy);
+        Assert.Equal("nosniff",response.Headers.GetValues("X-Content-Type-Options").Single());
+    }
+
+    [Fact]
+    public void LoginLimitSeparatesVisitors()
+    {
+        static string Key(string address) => Startup.Visitor(IPAddress.Parse(address));
+        Assert.NotEqual(Key("203.0.113.1"),Key("203.0.113.2"));
+        Assert.Equal(Key("203.0.113.1"),Key("::ffff:203.0.113.1"));
+        Assert.Equal(Key("2001:db8:1:2::1"),Key("2001:db8:1:2:ffff::9"));
+        Assert.NotEqual(Key("2001:db8:1:2::1"),Key("2001:db8:1:3::1"));
+    }
+
+    [Fact]
     public async Task OperatorOpensOnlyFloorScreens()
     {
         using var client=Client();
