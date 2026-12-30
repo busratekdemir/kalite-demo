@@ -19,7 +19,7 @@ Gereksinim [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0
 PostgreSQL 18.4 üzerinde bu Mac için geliştirme ve test veritabanları kuruldu. Başka bir makinede önce [veritabanı kurulumunu](docs/VERITABANI.md) incele. Sunucu açıksa [yerel sayfayı](http://localhost:5016/) aç. Aşağıdaki komutlar proje kökünden çalışır.
 
 ```sh
-cd ~/Desktop/HugoBoss_Demo
+cd ~/Desktop/kalite-demo
 dotnet --version
 dotnet tool restore
 dotnet restore Quality.slnx
