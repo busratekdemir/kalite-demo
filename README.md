@@ -2,6 +2,8 @@
 
 **Canlı demo** · [kalite-demo.austriaeast.cloudapp.azure.com](https://kalite-demo.austriaeast.cloudapp.azure.com) (giriş gerektirir)
 
+**Tanıtım videosu** · [Türkçe](https://youtu.be/dban6Ofj5k8) · [English](https://youtu.be/A8vAc_W0qeo) (yaklaşık 4 dakika)
+
 HUGO BOSS staj başvurusu için bağımsız öğrenci projesi. Şirketin iç sistemlerine veya üretim verilerine erişim yok. [ERP paneli](http://localhost:5016/) kurgusal üretim ve kontrol kayıtlarını PostgreSQL'den okuyor. Dokuz bölümde ürün ve iş emri yönetimi, planlama, makine bazında personel karşılaştırması, ürün geçmişi, filtreler ve CSV indirme çalışıyor. Gri kumaşta model tahmini ve yönetici onayı çalışıyor. Yönetici ve personel için iki [demo hesabı](docs/DEMO.md#giriş) var. Arayüz Türkçe ve İngilizce.
 
 **Sunum** · `./demo.sh` ayrı bir veritabanıyla demo panelini açar. [90 saniyelik anlatım ve modelin sınırları](docs/DEMO.md). [İngilizce teknik özet](docs/TECHNICAL_SUMMARY.md).
